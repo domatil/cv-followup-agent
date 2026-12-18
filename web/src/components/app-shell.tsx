@@ -79,7 +79,7 @@ function DetailPanelView() {
       {panel.href ? (
         <Link
           href={panel.href}
-          className="mt-auto text-[11px] text-[var(--blue-ink)] underline-offset-2 hover:underline"
+          className="mt-4 inline-flex w-fit items-center gap-1 border border-[var(--blue-ink)] px-3 py-1.5 text-[11px] text-[var(--blue-ink)] transition-colors hover:bg-[var(--blue-ink)] hover:text-[var(--blue)]"
         >
           Öffnen ↗
         </Link>
