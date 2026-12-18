@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { CandidateStatusPill } from "@/components/status-pill";
+import { useDetailPanel } from "@/components/swiss/detail-panel-context";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
@@ -16,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { useCandidates } from "@/hooks/use-candidates";
 import { createCallSession } from "@/lib/backend";
-import { formatAtDate, timeInStageDays } from "@/lib/labels";
+import { formatAtDate, statusLabel, timeInStageDays } from "@/lib/labels";
 import { upsertCandidate } from "@/lib/store";
 import type { Candidate, CandidateStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -90,6 +91,28 @@ export function PipelineView() {
   const filter = (searchParams.get("filter") as FilterId) || "all";
   const jobFilter = searchParams.get("job");
   const [message, setMessage] = useState<string | null>(null);
+  const { panel, setPanel } = useDetailPanel();
+  const selectedHref = panel?.href ?? null;
+
+  function selectCandidate(c: Candidate) {
+    setPanel({
+      title: c.fullName,
+      kpiLabel: "Status",
+      kpi: statusLabel(c.status),
+      rows: [
+        { label: "Stelle", value: c.roleTitle },
+        { label: "Quelle", value: c.source },
+        { label: "Blocker", value: String(blockerCount(c)) },
+        {
+          label: "Start",
+          value: c.profile?.logistics?.earliestStartDate ?? c.startDate ?? "-",
+        },
+        { label: "Aktualisiert", value: formatAtDate(c.updatedAt) },
+        { label: "E-Mail", value: c.email },
+      ],
+      href: `/candidates/${c.id}`,
+    });
+  }
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [startUntil, setStartUntil] = useState("");
@@ -261,7 +284,25 @@ export function PipelineView() {
               </TableHeader>
               <TableBody>
                 {rows.map((c) => (
-                  <TableRow key={c.id}>
+                  <TableRow
+                    key={c.id}
+                    tabIndex={0}
+                    aria-selected={selectedHref === `/candidates/${c.id}`}
+                    className={cn(
+                      "cursor-pointer",
+                      selectedHref === `/candidates/${c.id}` && "bg-[var(--canvas)]",
+                    )}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("a,button")) return;
+                      selectCandidate(c);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectCandidate(c);
+                      }
+                    }}
+                  >
                     <TableCell className="align-top whitespace-normal">
                       <Link
                         href={`/candidates/${c.id}`}
