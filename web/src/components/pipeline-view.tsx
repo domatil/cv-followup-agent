@@ -260,29 +260,29 @@ export function PipelineView() {
             </button>
           </div>
         ) : (
-          <div className="surface-panel overflow-x-auto">
-            <Table>
+          <div className="surface-panel">
+            <Table className="table-fixed">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="text-[var(--terminal-muted)]">
+                  <TableHead className="w-[26%] text-[var(--terminal-muted)]">
                     Name
                   </TableHead>
-                  <TableHead className="text-[var(--terminal-muted)]">
+                  <TableHead className="w-[118px] text-[var(--terminal-muted)]">
                     Status
                   </TableHead>
-                  <TableHead className="hidden text-[var(--terminal-muted)] md:table-cell">
+                  <TableHead className="hidden w-[22%] text-[var(--terminal-muted)] md:table-cell">
                     Stelle
                   </TableHead>
-                  <TableHead className="hidden text-[var(--terminal-muted)] md:table-cell">
+                  <TableHead className="hidden w-[11%] text-[var(--terminal-muted)] md:table-cell">
                     Quelle
                   </TableHead>
-                  <TableHead className="hidden text-right text-[var(--terminal-muted)] lg:table-cell">
+                  <TableHead className="hidden w-[64px] text-right text-[var(--terminal-muted)] lg:table-cell">
                     Blocker
                   </TableHead>
-                  <TableHead className="hidden text-right text-[var(--terminal-muted)] lg:table-cell">
+                  <TableHead className="hidden w-[96px] text-right text-[var(--terminal-muted)] lg:table-cell">
                     In Stage
                   </TableHead>
-                  <TableHead className="text-right text-[var(--terminal-muted)]">
+                  <TableHead className="w-[176px] text-right text-[var(--terminal-muted)]">
                     Aktionen
                   </TableHead>
                 </TableRow>
@@ -308,24 +308,25 @@ export function PipelineView() {
                       }
                     }}
                   >
-                    <TableCell className="align-top whitespace-normal">
+                    <TableCell className="align-top">
                       <Link
                         href={`/candidates/${c.id}`}
-                        className="font-medium underline-offset-4 hover:underline"
+                        title={c.fullName}
+                        className="block truncate font-medium underline-offset-4 hover:underline"
                       >
                         {c.fullName}
                       </Link>
-                      <p className="mt-0.5 text-xs text-[var(--terminal-muted)]">
+                      <p className="mt-0.5 truncate text-xs text-[var(--terminal-muted)]" title={c.email}>
                         {c.email}
                       </p>
                     </TableCell>
                     <TableCell className="align-top">
                       <CandidateStatusPill status={c.status} />
                     </TableCell>
-                    <TableCell className="hidden align-top text-sm text-[var(--terminal-muted)] md:table-cell">
+                    <TableCell className="hidden truncate align-top text-sm text-[var(--terminal-muted)] md:table-cell" title={c.roleTitle}>
                       {c.roleTitle}
                     </TableCell>
-                    <TableCell className="hidden align-top text-sm text-[var(--terminal-muted)] md:table-cell">
+                    <TableCell className="hidden truncate align-top text-sm text-[var(--terminal-muted)] md:table-cell" title={c.source}>
                       {c.source}
                     </TableCell>
                     <TableCell className="hidden align-top text-right text-sm tabular lg:table-cell">
@@ -338,7 +339,7 @@ export function PipelineView() {
                       </span>
                     </TableCell>
                     <TableCell className="align-top">
-                      <div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end">
+                      <div className="flex flex-nowrap items-center justify-end gap-2">
                         <Link
                           href={`/candidates/${c.id}`}
                           className={cn(
