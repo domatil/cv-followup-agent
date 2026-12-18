@@ -491,10 +491,11 @@ export function CandidateDetail({ id }: { id: string }) {
             {candidate.status === "PLANNED" || candidate.status === "CALL_READY" ? (
               <Button
                 variant="secondary"
-                disabled={busy === "call"}
+                disabled={busy === "call" || Boolean(candidate.callBlocker)}
+                title={candidate.callBlocker ?? undefined}
                 onClick={() => onCall(candidate)}
               >
-                {busy === "call" ? "…" : "Anruf-Link erstellen"}
+                {busy === "call" ? "…" : candidate.callBlocker ? `Kein Anruf: ${candidate.callBlocker}` : "Anruf-Link erstellen"}
               </Button>
             ) : null}
             {candidate.status === "PROFILE_READY" ? (

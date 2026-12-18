@@ -252,6 +252,8 @@ export type Candidate = {
   profile?: CandidateProfile;
   /** CV facts before any call (backend mode). */
   cvAnalysis?: CvAnalysis | null;
+  /** Why no call link can be created yet (no CV analysis or no questions), null when ready. */
+  callBlocker?: string | null;
   decision: Decision;
   decisionRecord?: DecisionRecord | null;
   decisionNote?: string;

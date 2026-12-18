@@ -192,11 +192,23 @@ def latest_plan(session: Session, candidate_id: int) -> InterviewPlanRow | None:
 
 # ---------- calls ----------
 
+def call_blocker(cand: Candidate, plan: InterviewPlanRow | None) -> str | None:
+    """Why no call may be placed yet, or None. The agent only calls with a CV analysis and concrete questions."""
+    if not cand.cv_json or not (cand.cv_json.get("experience") or cand.cv_json.get("education")):
+        return "not ready: no CV analysis yet"
+    if not plan:
+        return "candidate has no plan"
+    if not (plan.plan_json or {}).get("questions"):
+        return "not ready: the plan has no clarification questions"
+    return None
+
+
 def create_call(session: Session, candidate_id: int) -> Call:
     cand = session.get(Candidate, candidate_id)
     plan = latest_plan(session, candidate_id)
-    if not plan:
-        raise ValueError("candidate has no plan")
+    blocker = call_blocker(cand, plan)
+    if blocker:
+        raise ValueError(blocker)
     if cand.status == Status.NO_ANSWER and cand.retry_count >= MAX_RETRIES:
         raise ValueError("maximum number of call attempts reached")
     if cand.terminal_status in {"ON_HOLD", "INCOMPLETE"}:

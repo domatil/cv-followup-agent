@@ -387,6 +387,19 @@ def cv_analysis(cv: dict | None) -> dict | None:
     }
 
 
+def _call_blocker_text(cand: Candidate, plan_row) -> str | None:
+    from .pipeline import call_blocker
+
+    reason = call_blocker(cand, plan_row)
+    if not reason:
+        return None
+    if "CV analysis" in reason:
+        return "Noch keine Lebenslauf-Analyse"
+    if "no plan" in reason:
+        return "Noch kein Gesprächsplan"
+    return "Plan ohne Rückfragen"
+
+
 def _cv_highlights(cv: dict | None) -> list[str]:
     if not cv:
         return []
@@ -485,6 +498,7 @@ def candidate_out(session: Session, cand: Candidate) -> dict:
         "assigneeId": cand.assignee_id,
         "highlights": _highlights(profile_row.profile_json if profile_row else None, german, differs, cand.cv_json),
         "cvAnalysis": cv_analysis(cand.cv_json),
+        "callBlocker": _call_blocker_text(cand, plan_row),
         "planQuestions": plan_questions(plan),
         "requirementCoverage": requirement_coverage(plan),
         "preprocessingHint": hint,

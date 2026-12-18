@@ -103,3 +103,15 @@ def test_demo_specs_have_no_protected_topics_or_scores():
         assert word not in text
     emails_ok = all("@" not in json.dumps(p) or "example.com" in json.dumps(p) for p in PEOPLE)
     assert emails_ok
+
+
+def test_no_call_without_cv_analysis_or_questions():
+    from types import SimpleNamespace as NS
+
+    from backend.app.services.pipeline import call_blocker
+
+    cv = {"experience": [{"id": "E1"}]}
+    assert "no CV analysis" in call_blocker(NS(cv_json=None), NS(plan_json={"questions": [{"id": "Q1"}]}))
+    assert "no plan" in call_blocker(NS(cv_json=cv), None)
+    assert "no clarification questions" in call_blocker(NS(cv_json=cv), NS(plan_json={"questions": []}))
+    assert call_blocker(NS(cv_json=cv), NS(plan_json={"questions": [{"id": "Q1"}]})) is None

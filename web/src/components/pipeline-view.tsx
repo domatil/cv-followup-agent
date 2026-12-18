@@ -353,7 +353,8 @@ export function PipelineView() {
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={busyId === c.id}
+                            disabled={busyId === c.id || Boolean(c.callBlocker)}
+                            title={c.callBlocker ?? undefined}
                             onClick={() => onCreateCall(c)}
                           >
                             {busyId === c.id ? "…" : "Anruf-Link"}

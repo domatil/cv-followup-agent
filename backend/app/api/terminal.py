@@ -219,6 +219,10 @@ def create_call(candidate_id: str, body: CallIn | None = None, s: Session = Depe
         text = str(exc)
         if "no plan" in text:
             return fail(409, "Noch kein Gesprächsplan.")
+        if "no CV analysis" in text:
+            return fail(409, "Noch keine Lebenslauf-Analyse. Ohne Analyse ruft der Agent nicht an.")
+        if "no clarification questions" in text:
+            return fail(409, "Der Plan hat keine Rückfragen. Ohne konkrete Fragen ruft der Agent nicht an.")
         if "maximum" in text:
             return fail(409, "Maximale Anzahl an Anrufversuchen erreicht.")
         return fail(400, text)
