@@ -68,6 +68,14 @@ def test_full_call_sofia():
         transcript = detail["calls"][0]["transcript_json"]
         assert transcript[0]["speaker"] == "agent" and any(t["lang"] == "de" for t in transcript)
 
+        profile = detail["profile"]
+        r6 = next(r for r in profile["requirements"] if r["requirement_id"] == "R6")
+        assert r6["status"] == "clarified"
+        assert any(g["gap_id"] == "G1" for g in profile["gaps_clarified"])
+        assert any(d["topic"] == "I1" for d in profile["differences_from_cv"])
+        assert profile["logistics"]["earliest_start_date"] == "2027-02-01"
+        assert (detail.get("guardrail_report") or {}).get("evaluative_language") == []
+
         flags = next(c for c in client.get("/jobs/1/candidates").json() if c["id"] == sofia["id"])
         assert flags["has_cv_differences"] and flags["german_segment_in_call"]
 

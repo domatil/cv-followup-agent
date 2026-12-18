@@ -241,8 +241,10 @@ def build_profile_for_call(session: Session, call_id: int) -> EnrichedProfileRow
     job = session.get(Job, cand.job_id)
     plan = session.get(InterviewPlanRow, call.plan_id)
     rows = session.exec(select(Answer).where(Answer.call_id == call_id)).all()
-    answers = [{"question_id": a.question_id, "summary": a.summary, "quote": a.quote, "language": a.language}
-               for a in rows if a.kind == "answer"]
+    # Pass answer, cv_difference and logistics rows. Visual evidence stays separate.
+    answers = [{"question_id": a.question_id, "summary": a.summary, "quote": a.quote, "language": a.language,
+                "kind": a.kind, "extra_json": a.extra_json}
+               for a in rows if a.kind != "visual_evidence"]
     visual = [{"question_id": a.question_id, "description": a.summary, "snapshot_url": a.snapshot_url}
               for a in rows if a.kind == "visual_evidence"]
     transcript = [TranscriptTurn(**t) for t in (call.transcript_json or [])]
@@ -251,7 +253,7 @@ def build_profile_for_call(session: Session, call_id: int) -> EnrichedProfileRow
         profile, report, url = _build(JobParsed.model_validate(job.parsed_json), CVProfile.model_validate(cand.cv_json),
                                       InterviewPlan.model_validate(plan.plan_json), answers, visual, transcript,
                                       (call.ended_at or datetime.now(timezone.utc)).date())
-    # attach snapshot urls the LLM may have dropped
+    # Keep a snapshot url stored on the visual-evidence row.
     snap = {v["question_id"]: v["snapshot_url"] for v in visual if v["snapshot_url"]}
     for r in profile.requirements:
         for ve in r.visual_evidence:
