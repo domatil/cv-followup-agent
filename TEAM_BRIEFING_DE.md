@@ -20,8 +20,8 @@ Gesundheit oder Herkunft sind tabu.
 1. **Stellenanzeige einlesen:** Anforderungen (Muss / Nice-to-have) und Rahmenbedingungen (Start, Stunden, Sprachen).
 2. **Lebenslauf (PDF) einlesen:** Erfahrung, Skills, Sprachen, Lücken in den Daten, vage Angaben.
 3. **Gesprächsplan:** Vergleich Anforderungen mit Lebenslauf, daraus 5 bis 6 persönliche Fragen pro Person.
-4. **Anruf im Browser:** Der Agent stellt die Fragen. Die Person kann optional den Bildschirm teilen und z. B. ein
-   Projekt zeigen. Der Agent speichert die Antworten.
+4. **Anruf im Browser:** Der Agent stellt die Fragen, nur per Sprache. Keine Bildschirmfreigabe, keine Kamera
+   (Datenschutz). Der Agent speichert die Antworten.
 5. **Profil für HR:** Pro Anforderung steht dort: bestätigt, im Gespräch geklärt, weicht vom Lebenslauf ab oder
    nicht besprochen, jeweils mit Zitat. HR klickt dann selbst auf "Einladen" oder "Absagen".
 
@@ -32,8 +32,8 @@ Wir haben **keinen LLM-API-Key** (kein Grok-API, kein anderes Sprachmodell über
 - **Grok Premium mit Grok Build** als "KI-Gehirn beim Bauen": Grok Build liest vor dem Anruf die
   Stellenanzeige und die Lebensläufe und erstellt die Gesprächspläne als Dateien. Nach dem Anruf kann Grok Build
   das HR-Profil zusätzlich verfeinern.
-- **Mazed Percept-1** (Hackathon-Key, $50 Guthaben) führt den Anruf live: hört, spricht und sieht den geteilten
-  Bildschirm. Läuft nur über **LiveKit** (kostenloses Konto). Im Moment **nur Englisch**.
+- **Mazed Percept-1** (Hackathon-Key, $50 Guthaben) führt den Anruf live: hört und spricht, nur Audio.
+  Läuft nur über **LiveKit** (kostenloses Konto). Im Moment **nur Englisch**.
 - **Langfuse** (kostenloses Konto): zeigt in der Demo, was der Agent gemacht hat (jede Aktion im Anruf).
 - **Browser-Fallback:** Unsere eigene Anrufseite mit der Sprachfunktion von Chrome funktioniert schon heute
   komplett, auch auf Deutsch, ohne Guthaben. Das ist unser Notfallplan und zeigt den Deutsch-Teil.
@@ -78,16 +78,16 @@ aus Abschnitt 3 in Grok Build kopieren, dann die eigene Karte.
 | in 4,5 Std. | T5, T7 und T8 fertig, komplette Demo einmal durchgespielt |
 | 17:15 | Code-Freeze, Demo dreimal üben, Backup-Video |
 
-Wenn wir zu spät dran sind, streichen wir in dieser Reihenfolge: T9, T6, T5, dann den Screenshot in T4. Klappt
+Wenn wir zu spät dran sind, streichen wir in dieser Reihenfolge: T9, T6, T5. Klappt
 Percept-1 bis 16:30 nicht, läuft die Demo über den Browser-Fallback, der schon heute funktioniert.
 
 ## Die Demo-Geschichte
 
 1. Wir zeigen die Stelle und die drei Lebensläufe mit den persönlichen Fragen, "vorbereitet von Grok Build".
 2. Ein Jurymitglied spielt Sofia Marin (Lücke im Lebenslauf 2024, "4 Jahre Erfahrung" passt nicht zu den Daten).
-3. Percept-1 fragt nach der Lücke und der Abweichung, bittet optional, ein Python-Projekt auf dem Bildschirm zu
-   zeigen, und beschreibt, was es sieht.
-4. Direkt danach sieht HR das Profil mit den Zitaten des Jurymitglieds, dem Screenshot, der Abweichung und dem
+3. Percept-1 fragt nach der Lücke und der Abweichung, lässt sich ein Python-Projekt in Worten
+   beschreiben und fragt nach dem Startdatum.
+4. Direkt danach sieht HR das Profil mit den Zitaten des Jurymitglieds, der Abweichung und dem
    Langfuse-Trace.
 5. Optional: kurzer Anruf im Browser-Fallback auf Deutsch, um die Sprachprüfung zu zeigen.
 

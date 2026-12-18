@@ -32,7 +32,7 @@ See `GROK_BUILD_PLAN.md` (coordination, no API key mode) and `TEAM_BRIEFING_DE.m
 
 1. `agents/job_parser.py`: job text/URL -> `schemas/job.py`
 2. `agents/cv_parser.py`: PDF text -> `schemas/cv.py` (gaps computed in `services/dates.py`; protected data dropped)
-3. `agents/planner.py`: -> `schemas/plan.py` (guardrail drops protected-topic questions, max 1 show-and-tell)
+3. `agents/planner.py`: -> `schemas/plan.py` (guardrail drops protected-topic questions, no screen sharing)
 4. `voice/session.py`: CallEngine with system prompt, tools, transcript; providers in `voice/`
 5. `agents/profile_builder.py`: -> `schemas/profile.py` (quotes verified against the transcript)
 6. `frontend/`: Plans, Dashboard (fact filters), Candidate (CV vs clarified, quotes linked to transcript)
@@ -41,5 +41,5 @@ See `GROK_BUILD_PLAN.md` (coordination, no API key mode) and `TEAM_BRIEFING_DE.m
 
 1. Plans page: job + 3 CVs, personalized questions per candidate.
 2. Dashboard: "Create call link" for Sofia Marin, open it in Chrome.
-3. Judge answers: gap 2024, "4 years" vs dates, Python project (share screen), switch to German, start date.
-4. Candidate page: differences to CV, gap explanation, quotes linked to the transcript, screenshot, Langfuse trace.
+3. Judge answers: gap 2024, "4 years" vs dates, Python project (described in words, audio only), switch to German, start date.
+4. Candidate page: differences to CV, gap explanation, quotes linked to the transcript, Langfuse trace.

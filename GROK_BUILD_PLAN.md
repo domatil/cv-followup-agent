@@ -9,10 +9,11 @@ Team: 3 people. Build window: until 18:00.
 - **No LLM API** (no xAI key, no other LLM key). The app never calls an LLM API.
 - **Grok Premium / Grok Build** is our LLM at build time: it reads job postings and CVs and writes the
   analysis as JSON files. After a call it can enrich the HR profile.
-- **Mazed Percept-1** (hackathon key, $50 credit) runs the live call: it hears, speaks and sees the shared
-  screen. It runs only inside a **LiveKit** room (free LiveKit Cloud account). English only during the beta.
+- **Mazed Percept-1** (hackathon key, $50 credit) runs the live call: audio only (it hears and speaks).
+  It runs only inside a **LiveKit** room (free LiveKit Cloud account). English only during the beta.
 - **Langfuse** (free cloud account): traces tool calls, guardrail hits and the pipeline. No LLM needed.
 - **Browser fallback**: our existing call page with Chrome speech (free, built in). Works today, also in German.
+- **No screen sharing, no camera, no screenshots** (team decision, data protection): the call is audio only.
 - Optional: **Olostep** (hackathon credits) to read a job posting from a URL.
 
 ## 2. Architecture
@@ -21,9 +22,9 @@ Team: 3 people. Build window: until 18:00.
 BEFORE THE CALL (Grok Build = LLM)      DURING THE CALL                         AFTER THE CALL
 ----------------------------------      ----------------------------------      ------------------------------
 job posting + CV PDFs                   A) Mazed Percept-1 in a LiveKit room    1) Instant: profile built by
-python -m tools.agent_task ... prints      (English, sees the shared screen)       rules from the tool calls
+python -m tools.agent_task ... prints      (English, audio only)                  rules from the tool calls
 prompt + input + JSON schema               tools run in OUR Python process:         (no LLM)
-Grok Build writes fixtures/*.json          save_answer, save_visual_evidence,   2) Optional: Grok Build
+Grok Build writes fixtures/*.json          save_answer, note_cv_difference,     2) Optional: Grok Build
 python -m tools.validate                   note_cv_difference, save_logistics,     enriches the profile from
 (schemas + guardrails)                     end_interview -> CallEngine (exists)    the transcript, HR reloads
 python -m seed.seed                     B) Fallback: browser call page with
@@ -102,7 +103,7 @@ Rules:
 - logistics: from "logistics" rows (T3); otherwise from the answers to logistics questions with a
   simple date parser (month names EN + DE, "first of February", "in one month", "sofort").
 - languages_used_in_call / language_segment from the transcript turn languages.
-- visual_evidence from "visual_evidence" rows. open_points: must requirements not discussed and
+- open_points: must requirements not discussed and
   unanswered plan questions.
 Keep guardrails.verify_quotes and evaluative_language as they are.
 Test: replay fixtures/transcript/sofia_marin.json through the scripted interviewer (see
@@ -122,8 +123,7 @@ Goal: Percept-1 hands us structured facts during the call, so no LLM is needed a
 2. backend/app/voice/session.py: handle both in _handle_tool; store as Answer rows with kind
    "cv_difference" / "logistics" and the args in extra_json.
 3. SYSTEM_PROMPT: after an answer that contradicts the CV call note_cv_difference (neutral, no
-   judgement); after the start date / hours answers call save_logistics; when the candidate shares
-   the screen, describe only the work content with save_visual_evidence (never people or faces).
+   judgement); after the start date / hours answers call save_logistics.
 4. ScriptedInterviewer (fallback): call save_logistics after L1 with the answer text.
 Acceptance: pytest passes; a new test calls both tools through CallEngine.handle_tool.
 ```
@@ -147,17 +147,14 @@ First test Percept-1 alone with the quickstart from the docs and the LiveKit Age
    leaves: engine.finish(reason). Run: python -m backend.app.voice.livekit_agent dev
 2. FastAPI (new file backend/app/api/livekit.py, included in main.py with one line):
    GET /call/{token}/livekit -> {url, token} via livekit.api.AccessToken (identity
-   "candidate-<id>", room = call token, may publish audio + screen share) with agent dispatch for
+   "candidate-<id>", room = call token, may publish the microphone only) with agent dispatch for
    "cv-followup" (check the LiveKit docs for token-based agent dispatch).
-   POST /call/{token}/snapshot: store one screenshot (data URL) in data/snapshots.
 3. Call page: if /call/{token}/info returns provider "mazed", use livekit-client from a CDN:
-   connect, publish the mic, play agent audio, show transcripts, keep the "Share my screen" button
-   (setScreenShareEnabled(true)) and POST one captured frame to /snapshot for HR.
+   connect, publish the mic, play agent audio, show transcripts. No screen share, no camera.
 4. Percept-1 is English only: in mazed mode skip the plan's language_check, ask German questions
    in English and add the open point "Language not checked in the call".
 5. VOICE_PROVIDER=mazed uses this; VOICE_PROVIDER=text keeps the browser fallback.
-Acceptance: one real call with a teammate as the candidate: transcript stored, answers and
-visual evidence saved, status PROFILE_READY.
+Acceptance: one real call with a teammate as the candidate: transcript stored, answers saved, status PROFILE_READY.
 ```
 
 ### T5: Better browser fallback (P1 after T2, ~1 h)
@@ -189,7 +186,7 @@ Acceptance: a full fallback call in Chrome with a real microphone; tests extende
 ```
 - Sidebar: "Analysis: precomputed by Grok Build · Call: Percept-1 (Mazed) | browser fallback".
 - Plans page: NEW candidates show the preprocessing command and a "Reload" button.
-- Candidate page: differences (cv_difference rows), logistics, screenshot, badge
+- Candidate page: differences (cv_difference rows), logistics, badge
   "Profile: rules" or "Profile: enriched by Grok Build", "Reload profile" button, Langfuse links.
 - Dashboard filters stay fact-based (start date, German in call, differs from CV).
 Never add a score, ranking or recommendation.
@@ -220,6 +217,40 @@ docs), else keep the plain HTTP fetch. The fetched text then still goes through 
 - Rehearse 3 times, record a backup video of a full call.
 ```
 
+### T12: Remove screen sharing completely, audio only (P1, ~40 min, before T5)
+
+```
+Goal: the call is audio only. No screen share, no camera, no screenshots, no visual evidence,
+anywhere (team decision, data protection). Remove the feature, do not just hide it.
+1. Plan: remove ShowRequest and the show_request field from backend/app/schemas/plan.py. Remove
+   show_request from all fixtures/plan/*.json. planner.md prompt: no show-and-tell, the call
+   is audio only. tools/agent_task.py and tools/validate.py: drop show_request; validate fails
+   if any plan JSON still contains "show_request".
+2. Call tools: remove request_screen_share and save_visual_evidence from schemas/voice.py
+   (VOICE_TOOLS and the args models), voice/session.py (_handle_tool, SYSTEM_PROMPT, any
+   [SCREEN] handling), voice/text_provider.py (ScriptedInterviewer), voice/base.py,
+   voice/livekit_agent.py (function_tool wrappers, data-channel forwarding) and
+   voice/grok_realtime.py. SYSTEM_PROMPT: never ask the candidate to show anything.
+3. LiveKit: api/livekit.py token may publish ONLY the microphone (can_publish_sources=
+   ["microphone"]). Remove POST /call/{token}/snapshot and the screenshot code. In
+   livekit_agent.py the agent must not receive any video: audio-only room input (check the
+   LiveKit Agents docs, e.g. video input disabled) and no video in the RealtimeModel.
+4. Storage: remove data/snapshots usage and the /snapshots static mount in main.py / db.py.
+   Answer rows of kind "visual_evidence" are no longer written. Profile: remove visual_evidence
+   from schemas/profile.py, profile_builder.py, prompts/profile_builder.md and
+   fixtures/profile/sofia_marin.json. Remove any [SCREEN] turns from fixtures/transcript.
+5. Call page (static/call/index.html, call.js, call.css): remove the "Share my screen"
+   button, getDisplayMedia, setScreenShareEnabled, frame capture and upload. Only the mic.
+6. Streamlit: remove show-and-tell from frontend/Plans.py and screenshot / visual evidence
+   from frontend/pages/2_Candidate.py.
+7. Tests: remove screen tests; add tests that (a) VOICE_TOOLS has no screen/visual tool,
+   (b) the LiveKit token grants only the microphone source, (c) no plan fixture has
+   show_request, (d) /call/{token}/snapshot returns 404.
+Acceptance: grep -rniE "screen_share|getDisplayMedia|show_request|visual_evidence|snapshot"
+backend frontend fixtures tools tests  -> only the new negative tests match;
+pytest passes; python -m tools.validate passes; python -m seed.seed --reset works.
+```
+
 ## 5. Who does what
 
 | Person | Grok Build tasks | Own tasks |
@@ -239,16 +270,16 @@ docs), else keep the plain HTTP fetch. The fetched text then still goes through 
 | +4:30 | T5, T7, T8 done, full demo run |
 | 17:15 | Code freeze, rehearsal, backup video |
 
-**Cut order if late:** T9, T6, T5, then the snapshot upload in T4. If T4 does not work by 16:30, the demo
+**Cut order if late:** T9, T6, T5. If T4 does not work by 16:30, the demo
 runs on the browser fallback, which already works end to end today.
 
 ## 7. Demo story
 
 1. Plans page: the job and 3 CVs with personalized questions, "prepared by Grok Build".
 2. Dashboard: create the call link for Sofia Marin, open it in Chrome.
-3. A judge plays Sofia with Percept-1: gap in 2024, "4 years" vs the dates, shows a Python notebook by
-   screen share and Percept-1 describes what it sees, start date.
-4. Candidate page: profile appears right after the call with the judge's own quotes, the screenshot, the
+3. A judge plays Sofia with Percept-1: gap in 2024, "4 years" vs the dates, a concrete Python analysis
+   described in words, start date. Audio only, no screen sharing (data protection).
+4. Candidate page: profile appears right after the call with the judge's own quotes, the
    difference to the CV and the Langfuse trace of every tool call.
 5. Optional: short fallback call in German to show the language check.
 
