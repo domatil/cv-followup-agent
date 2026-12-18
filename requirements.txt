@@ -13,3 +13,4 @@ websockets
 rapidfuzz
 python-dateutil
 requests
+pytest
