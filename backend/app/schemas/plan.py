@@ -24,6 +24,10 @@ class Question(BaseModel):
     follow_up: str | None
     max_seconds: int
     language: Literal["en", "de"]
+    highlight: list[str] | None = Field(
+        default=None,
+        description="Optional exact text snippets from the CV that the call page highlights while this question is asked",
+    )
 
 
 class LanguageCheck(BaseModel):

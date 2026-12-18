@@ -52,6 +52,10 @@ class SaveLogisticsArgs(BaseModel):
         return text
 
 
+class ShowCvPassageArgs(BaseModel):
+    question_id: str = Field(description="Plan question id (Q1, Q2, ...). L1 or any non-Q id clears the highlight.")
+
+
 class EndInterviewArgs(BaseModel):
     reason: Literal["completed", "candidate_request", "no_consent", "time_limit", "technical_issue", "wrong_person"]
 
@@ -85,6 +89,12 @@ VOICE_TOOLS: list[dict] = [
         "Save logistics the candidate stated: earliest start, hours per week, and work format. "
         "earliest_start_date is YYYY-MM-DD when a calendar date was stated, otherwise null.",
         SaveLogisticsArgs,
+    ),
+    _fn(
+        "show_cv_passage",
+        "Call right before asking a plan question. The candidate's screen scrolls to the CV passage the question "
+        "is about and highlights it. Pass L1 before the logistics questions to clear the highlight.",
+        ShowCvPassageArgs,
     ),
     _fn("end_interview", "End the call.", EndInterviewArgs),
 ]
