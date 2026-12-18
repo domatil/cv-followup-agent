@@ -1,8 +1,9 @@
 """CallEngine: provider-independent state of one call.
 
 Owns the plan, the system prompt for LLM voice agents, the tool handlers (save_answer,
-switch_language, request_screen_share, save_visual_evidence, end_interview), the
-transcript, persistence and the hand-off to the profile builder.
+note_cv_difference, save_logistics, switch_language, request_screen_share,
+save_visual_evidence, end_interview), the transcript, persistence and the hand-off to the
+profile builder.
 """
 import asyncio
 import base64
@@ -18,8 +19,8 @@ from ..config import ROOT
 from ..db import engine as db_engine
 from ..models import Answer, Call, Candidate, InterviewPlanRow, Job
 from ..schemas.plan import InterviewPlan
-from ..schemas.voice import (EndInterviewArgs, RequestScreenShareArgs, SaveAnswerArgs, SaveVisualEvidenceArgs,
-                             SwitchLanguageArgs, TranscriptTurn)
+from ..schemas.voice import (EndInterviewArgs, NoteCvDifferenceArgs, RequestScreenShareArgs, SaveAnswerArgs,
+                             SaveLogisticsArgs, SaveVisualEvidenceArgs, SwitchLanguageArgs, TranscriptTurn)
 from ..services import pipeline
 
 log = logging.getLogger(__name__)
@@ -35,15 +36,20 @@ How to run the call:
 2. Ask the plan questions in order, ONE question at a time. Keep your turns short (1-2 sentences).
    Use the follow-up only when its condition applies. Do not ask other questions.
 3. After each answer call save_answer(question_id, summary, quote): summary = neutral facts only,
-   quote = the candidate's own words, verbatim. Then say a short neutral acknowledgement ("Thank you.") and move on.
+   quote = the candidate's own words, verbatim. If the answer contradicts the CV, also call
+   note_cv_difference(requirement_id, topic, cv_says, candidate_said, quote). State both sides as facts,
+   with no judgement. Then say a short neutral acknowledgement ("Thank you.") and move on.
    Never praise or criticise answers ("great", "perfect", "unfortunately") and never give feedback.
 4. Language check: right before question {lang_q}, call switch_language("{lang}"), say the transition line and ask the
    questions marked with language "{lang}" in that language. Switch back with switch_language("en") afterwards.
    Never comment on how well the candidate speaks.
 5. Show-and-tell: for a question with show_request, call request_screen_share(question_id) and read the show prompt.
-   It is optional for the candidate. When you receive a [SCREEN] message, the screen content has already been saved;
-   you may mention briefly and neutrally what you see, then continue. If they decline, just continue.
-6. Then ask the logistics questions, say the closing line "{closing}" and call end_interview("completed").
+   It is optional for the candidate. When the candidate shares the screen, call save_visual_evidence and describe
+   only the work content. Never describe people or faces. You may mention briefly and neutrally what you see,
+   then continue. If they decline, just continue.
+6. Then ask the logistics questions. After the start date and hours answers, call save_logistics with
+   earliest_start_text, earliest_start_date (YYYY-MM-DD when a calendar date was stated), hours_per_week and
+   work_format_note. Then say the closing line "{closing}" and call end_interview("completed").
 7. Keep the whole call under about 5 minutes. If time runs out, skip to logistics.
 
 Strict rules:
@@ -132,6 +138,17 @@ class CallEngine:
             a = SaveAnswerArgs(**args)
             self._save(Answer(call_id=self.call_id, question_id=a.question_id, summary=a.summary, quote=a.quote,
                               language=a.language))
+            return {"ok": True}
+        if name == "note_cv_difference":
+            a = NoteCvDifferenceArgs(**args)
+            self._save(Answer(call_id=self.call_id, question_id=a.requirement_id or a.topic or "cv_difference",
+                              kind="cv_difference", summary=a.candidate_said, quote=a.quote,
+                              extra_json=a.model_dump()))
+            return {"ok": True}
+        if name == "save_logistics":
+            a = SaveLogisticsArgs(**args)
+            self._save(Answer(call_id=self.call_id, question_id="logistics", kind="logistics",
+                              summary=a.earliest_start_text or "", extra_json=a.model_dump()))
             return {"ok": True}
         if name == "switch_language":
             a = SwitchLanguageArgs(**args)

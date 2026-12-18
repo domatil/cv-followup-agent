@@ -1,7 +1,9 @@
 """Voice layer: transcript format and the tools the voice agent can call."""
+import re
+from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 
 class TranscriptTurn(BaseModel):
@@ -34,6 +36,32 @@ class SaveVisualEvidenceArgs(BaseModel):
     visible_items: list[str] = []
 
 
+class NoteCvDifferenceArgs(BaseModel):
+    requirement_id: str | None = None
+    topic: str
+    cv_says: str
+    candidate_said: str
+    quote: str
+
+
+class SaveLogisticsArgs(BaseModel):
+    earliest_start_text: str | None = None
+    earliest_start_date: str | None = Field(default=None, description="YYYY-MM-DD")
+    hours_per_week: float | None = None
+    work_format_note: str | None = None
+
+    @field_validator("earliest_start_date")
+    @classmethod
+    def _iso_date(cls, value: str | None) -> str | None:
+        if value is None or not str(value).strip():
+            return None
+        text = str(value).strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            raise ValueError("earliest_start_date must be YYYY-MM-DD")
+        date.fromisoformat(text)
+        return text
+
+
 class EndInterviewArgs(BaseModel):
     reason: Literal["completed", "candidate_request", "no_consent", "time_limit", "technical_issue", "wrong_person"]
 
@@ -64,6 +92,19 @@ VOICE_TOOLS: list[dict] = [
         "save_visual_evidence",
         "Save a neutral description of what is visible on the shared screen (content only, never people or faces).",
         SaveVisualEvidenceArgs,
+    ),
+    _fn(
+        "note_cv_difference",
+        "Record a factual difference between the CV and what the candidate said. "
+        "cv_says is the CV wording. candidate_said is the candidate's account. "
+        "quote is the candidate's own words, verbatim. No judgement.",
+        NoteCvDifferenceArgs,
+    ),
+    _fn(
+        "save_logistics",
+        "Save logistics the candidate stated: earliest start, hours per week, and work format. "
+        "earliest_start_date is YYYY-MM-DD when a calendar date was stated, otherwise null.",
+        SaveLogisticsArgs,
     ),
     _fn("end_interview", "End the call.", EndInterviewArgs),
 ]

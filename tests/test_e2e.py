@@ -65,6 +65,12 @@ def test_full_call_sofia():
         assert detail["profile"]["differences_from_cv"]
         assert len([a for a in detail["answers"] if a["kind"] == "answer"]) == 8
         assert any(a["kind"] == "visual_evidence" and a["snapshot_url"] for a in detail["answers"])
+        logistics_rows = [a for a in detail["answers"] if a["kind"] == "logistics"]
+        assert len(logistics_rows) == 1
+        stored = logistics_rows[0]["extra_json"]
+        assert stored["earliest_start_text"] == "I have one month notice, so I could start on the first of February."
+        assert stored["earliest_start_date"] is None
+        assert stored["hours_per_week"] is None
         transcript = detail["calls"][0]["transcript_json"]
         assert transcript[0]["speaker"] == "agent" and any(t["lang"] == "de" for t in transcript)
 

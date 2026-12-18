@@ -96,6 +96,8 @@ class ScriptedInterviewer:
             q = self.items[self.idx]
             e.handle_tool("save_answer", {"question_id": q["id"], "summary": text[:300], "quote": text,
                                           "language": e.lang})
+            if q["id"] == "L1":
+                e.handle_tool("save_logistics", {"earliest_start_text": text})
         self.idx += 1
         if self.idx >= len(self.items):
             if e.lang != "en":

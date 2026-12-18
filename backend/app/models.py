@@ -70,7 +70,7 @@ class Answer(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     call_id: int = Field(foreign_key="calls.id", index=True)
     question_id: str
-    kind: str = "answer"  # answer | visual_evidence
+    kind: str = "answer"  # answer | visual_evidence | cv_difference | logistics
     summary: str = ""
     quote: str | None = None
     language: str | None = None
