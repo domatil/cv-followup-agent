@@ -76,7 +76,7 @@ aus Abschnitt 3 in Grok Build kopieren, dann die eigene Karte.
 | in 2,5 Std. | T2 fertig: Profil per Regeln nach einem Browser-Anruf |
 | in 3,5 Std. | T4: erster echter Anruf mit Percept-1 |
 | in 4,5 Std. | T5, T7 und T8 fertig, komplette Demo einmal durchgespielt |
-| 17:15 | Code-Freeze, Demo dreimal üben, Backup-Video |
+| 18:00 | Code-Freeze und Abgabe (vorher Demo üben, Backup-Video) |
 
 Wenn wir zu spät dran sind, streichen wir in dieser Reihenfolge: T9, T6, T5. Klappt
 Percept-1 bis 16:30 nicht, läuft die Demo über den Browser-Fallback, der schon heute funktioniert.
