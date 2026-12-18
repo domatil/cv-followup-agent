@@ -26,16 +26,29 @@ Der Agent sammelt und klärt Fakten. Mehr tut er nicht.
 
 Jede Personalentscheidung bleibt bei einem Menschen.
 
+## So sieht es aus
+
+![Demo: Pipeline, Lebenslauf-Analyse, ein Gespräch im Browser und das Faktenprofil für HR](docs/demo/demo.gif)
+
+Ganzes Video: [docs/demo/demo.mp4](docs/demo/demo.mp4) (1 Minute, ohne Ton). Das Gespräch im Video wird im Browser-Ersatzmodus getippt; mit Percept-1 läuft derselbe Plan als Sprachanruf.
+
+| Start | Pipeline |
+|---|---|
+| ![Startseite mit Zahlen je Phase und der eigenen Queue](docs/screenshots/01-start.png) | ![Pipeline mit 39 Demo-Bewerbungen und Seitenpanel](docs/screenshots/02-pipeline.png) |
+| **Vor dem Gespräch:** Lebenslauf-Analyse und Gesprächsplan | **Nach dem Gespräch:** Profil für HR mit Zitaten |
+| ![Lebenslauf-Analyse von Marek Novak mit Lücken, vagen Angaben und vorbereiteten Fragen](docs/screenshots/03-cv-analysis.png) | ![Profil von Sarah Lechner mit offenen Punkten und Zitaten, die auf Stellen im Transkript verweisen](docs/screenshots/04-hr-profile.png) |
+
 ## Inhalt
 
-1. [Schnellstart](#schnellstart)
-2. [Einstellungen](#einstellungen)
-3. [Tests](#tests)
-4. [Streamlit als Ersatzoberfläche](#streamlit-als-ersatzoberfläche)
-5. [So funktioniert es](#so-funktioniert-es)
-6. [Demo in fünf Schritten](#demo-in-fünf-schritten)
-7. [Weitere Dokumente](#weitere-dokumente)
-8. [Team](#team)
+1. [So sieht es aus](#so-sieht-es-aus)
+2. [Schnellstart](#schnellstart)
+3. [Einstellungen](#einstellungen)
+4. [Tests](#tests)
+5. [Streamlit als Ersatzoberfläche](#streamlit-als-ersatzoberfläche)
+6. [So funktioniert es](#so-funktioniert-es)
+7. [Demo in fünf Schritten](#demo-in-fünf-schritten)
+8. [Weitere Dokumente](#weitere-dokumente)
+9. [Team](#team)
 
 ## Schnellstart
 
@@ -133,6 +146,43 @@ cd frontend && ../.venv/bin/streamlit run Plans.py --server.address 127.0.0.1
 
 ## So funktioniert es
 
+### Architektur
+
+Der Browser spricht nur mit dem Next.js-Terminal auf Port 4317, das an FastAPI auf 127.0.0.1:8000 weiterleitet. Mehr dazu und das Statusdiagramm: [docs/architecture.md](docs/architecture.md).
+
+```mermaid
+flowchart TB
+  HR["HR browser"] --> UI["Next.js Terminal, web/, port 4317, proxy"]
+  UI --> API["FastAPI, backend/, 127.0.0.1:8000"]
+  API --> DB[("SQLite, data/app.db")]
+
+  subgraph BRAIN["Inside FastAPI"]
+    direction TB
+    INTAKE["Intake agent, pipeline.analyze_pending"]
+    FIX["1. Grok Build fixture, exact demo documents only"]
+    LLM["2. AI API, optional, ANALYSIS_*"]
+    RULES["3. Rules: rule_job.py, rule_cv.py, rule_planner.py"]
+    GUARD["Guardrails: facts only, verbatim quotes"]
+    CALL["Call engine, voice/session.py"]
+    PROFILE["Profile builder: fact profile with quotes"]
+    INTAKE --> FIX --> LLM --> RULES --> GUARD
+    GUARD --> CALL
+    CALL --> PROFILE
+  end
+
+  API --> INTAKE
+  CAND["Candidate browser"] -->|"call/token"| UI
+  UI -->|"ws/call"| CALL
+  CALL --> TEXT["VOICE_PROVIDER=text: scripted browser interviewer, websocket ws/call"]
+  CALL --> MAZED["VOICE_PROVIDER=mazed: Mazed Percept-1 in LiveKit room, livekit_agent.py, microphone only"]
+  PROFILE --> DEC{"HR decision"}
+  DEC -->|"invite"| MSG["Prepared message stub, never sent automatically"]
+  DEC -->|"pool"| MSG
+  DEC -->|"reject"| MSG
+  API -.-> LF["Langfuse tracing, optional"]
+  CALL -.-> LF
+```
+
 ### Status einer Bewerbung
 
 ```text
@@ -140,6 +190,8 @@ NEW -> PLANNED -> CALL_SENT -> IN_CALL -> COMPLETED -> PROFILE_READY -> HR_DECID
 ```
 
 Hebt niemand ab, wechselt der Status auf `NO_ANSWER` und der Anruf wird wiederholt, höchstens 2 Mal.
+
+Stimmt die Person nicht zu, endet das Gespräch sofort: keine weitere Frage, kein Profil, die Bewerbung steht auf „Pausiert“ (`ON_HOLD`).
 
 ### Schritte und Dateien
 
@@ -165,6 +217,7 @@ Hebt niemand ab, wechselt der Status auf `NO_ANSWER` und der Anruf wird wiederho
 | Datei | Inhalt |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Für Coding-Agenten: Einrichtung, feste Regeln, alles starten und prüfen, Definition of Done. |
+| [docs/architecture.md](docs/architecture.md) | Architektur- und Statusdiagramme. |
 | [GROK_BUILD_PLAN.md](GROK_BUILD_PLAN.md) | Abstimmung im Team und der Modus ohne API-Schlüssel. |
 | [TEAM_BRIEFING_DE.md](TEAM_BRIEFING_DE.md) | Team-Briefing auf Deutsch. |
 

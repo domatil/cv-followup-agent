@@ -26,16 +26,29 @@ The agent collects and clarifies facts. That is all it does.
 
 Every hiring decision stays with a human.
 
+## See it
+
+![Demo: pipeline, CV analysis, a call in the browser and the fact profile for HR](docs/demo/demo.gif)
+
+Full video: [docs/demo/demo.mp4](docs/demo/demo.mp4) (1 minute, no sound). The call in the video is typed in the browser fallback; with Percept-1 the same plan runs as a voice call.
+
+| Start | Pipeline |
+|---|---|
+| ![Start page with counts per stage and the personal queue](docs/screenshots/01-start.png) | ![Pipeline with 39 demo applications and the side panel](docs/screenshots/02-pipeline.png) |
+| **Before the call:** CV analysis and call plan | **After the call:** profile for HR with quotes |
+| ![CV analysis of Marek Novak with gaps, vague claims and prepared questions](docs/screenshots/03-cv-analysis.png) | ![Profile of Sarah Lechner with open points and quotes linked to transcript turns](docs/screenshots/04-hr-profile.png) |
+
 ## Contents
 
-1. [Quick start](#quick-start)
-2. [Configuration](#configuration)
-3. [Tests](#tests)
-4. [Streamlit backup UI](#streamlit-backup-ui)
-5. [How it works](#how-it-works)
-6. [Demo in five steps](#demo-in-five-steps)
-7. [Further documents](#further-documents)
-8. [Team](#team)
+1. [See it](#see-it)
+2. [Quick start](#quick-start)
+3. [Configuration](#configuration)
+4. [Tests](#tests)
+5. [Streamlit backup UI](#streamlit-backup-ui)
+6. [How it works](#how-it-works)
+7. [Demo in five steps](#demo-in-five-steps)
+8. [Further documents](#further-documents)
+9. [Team](#team)
 
 ## Quick start
 
@@ -133,6 +146,43 @@ cd frontend && ../.venv/bin/streamlit run Plans.py --server.address 127.0.0.1
 
 ## How it works
 
+### Architecture
+
+The browser only talks to the Next.js Terminal on port 4317, which proxies to FastAPI on 127.0.0.1:8000. More detail and the status diagram: [docs/architecture.md](docs/architecture.md).
+
+```mermaid
+flowchart TB
+  HR["HR browser"] --> UI["Next.js Terminal, web/, port 4317, proxy"]
+  UI --> API["FastAPI, backend/, 127.0.0.1:8000"]
+  API --> DB[("SQLite, data/app.db")]
+
+  subgraph BRAIN["Inside FastAPI"]
+    direction TB
+    INTAKE["Intake agent, pipeline.analyze_pending"]
+    FIX["1. Grok Build fixture, exact demo documents only"]
+    LLM["2. AI API, optional, ANALYSIS_*"]
+    RULES["3. Rules: rule_job.py, rule_cv.py, rule_planner.py"]
+    GUARD["Guardrails: facts only, verbatim quotes"]
+    CALL["Call engine, voice/session.py"]
+    PROFILE["Profile builder: fact profile with quotes"]
+    INTAKE --> FIX --> LLM --> RULES --> GUARD
+    GUARD --> CALL
+    CALL --> PROFILE
+  end
+
+  API --> INTAKE
+  CAND["Candidate browser"] -->|"call/token"| UI
+  UI -->|"ws/call"| CALL
+  CALL --> TEXT["VOICE_PROVIDER=text: scripted browser interviewer, websocket ws/call"]
+  CALL --> MAZED["VOICE_PROVIDER=mazed: Mazed Percept-1 in LiveKit room, livekit_agent.py, microphone only"]
+  PROFILE --> DEC{"HR decision"}
+  DEC -->|"invite"| MSG["Prepared message stub, never sent automatically"]
+  DEC -->|"pool"| MSG
+  DEC -->|"reject"| MSG
+  API -.-> LF["Langfuse tracing, optional"]
+  CALL -.-> LF
+```
+
 ### Status of an application
 
 ```text
@@ -140,6 +190,8 @@ NEW -> PLANNED -> CALL_SENT -> IN_CALL -> COMPLETED -> PROFILE_READY -> HR_DECID
 ```
 
 If the candidate does not answer, the status becomes `NO_ANSWER` and the call is retried, at most 2 times.
+
+If the candidate does not consent, the call ends at once, no further question is asked, no profile is built, and the application is put on hold (`ON_HOLD`).
 
 ### Steps and files
 
@@ -165,6 +217,7 @@ If the candidate does not answer, the status becomes `NO_ANSWER` and the call is
 | File | Content |
 |---|---|
 | [AGENTS.md](AGENTS.md) | For coding agents: setup, hard rules, running and checking everything, Definition of Done. |
+| [docs/architecture.md](docs/architecture.md) | Architecture and status diagrams. |
 | [GROK_BUILD_PLAN.md](GROK_BUILD_PLAN.md) | Coordination and the mode without an API key. |
 | [TEAM_BRIEFING_DE.md](TEAM_BRIEFING_DE.md) | Team briefing in German. |
 
