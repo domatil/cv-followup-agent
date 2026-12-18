@@ -7,9 +7,9 @@ Das Follow-Up Terminal ist die HR-Oberfläche. Der Call-Agent (FastAPI + Mazed/L
 | Modus | Wann | Konfiguration |
 |-------|------|----------------|
 | **Sample** | Terminal allein, Demo ohne Backend | `NEXT_PUBLIC_API_BASE` leer → lokale `/api/*` |
-| **Backend** | Call-Agent läuft | `NEXT_PUBLIC_API_BASE=https://<fastapi-host>` (ohne trailing slash) |
+| **Backend** | Call-Agent läuft | `NEXT_PUBLIC_API_BASE=/terminal` (Next proxyt FastAPI) |
 
-Im Backend-Modus spricht die UI dieselben Pfade wie lokal, nur gegen euren FastAPI-Origin. Pfade und JSON-Shapes müssen 1:1 passen.
+Im Backend-Modus spricht die UI dieselben Pfade wie lokal, über den Next-Proxy auf diesem Origin. Pfade und JSON-Shapes müssen 1:1 passen. Der Browser bleibt auf dem Terminal-Origin.
 
 ## Pflicht-Endpoints (Call-Agent muss liefern)
 
@@ -92,7 +92,8 @@ Ohne gesetztes `AGENT_WEBHOOK_SECRET` antworten die Callbacks mit `401`.
 Siehe `.env.example`.
 
 ```bash
-NEXT_PUBLIC_API_BASE=          # leer = Sample; sonst FastAPI-Origin
+NEXT_PUBLIC_API_BASE=/terminal # leer = Sample; /terminal = FastAPI über Next
+BACKEND_ORIGIN=http://127.0.0.1:8000  # nur Server, next.config.ts
 AGENT_WEBHOOK_SECRET=          # Pflicht für /api/agent/* (sonst 401)
 ```
 
@@ -113,7 +114,7 @@ AGENT_WEBHOOK_SECRET=          # gleicher Wert wie Terminal
 ## Checkliste für P1 / P2
 
 1. FastAPI liefert die Pflicht-Endpoints mit Shapes aus `types.ts`.
-2. Terminal: `NEXT_PUBLIC_API_BASE` setzen, `GET {API_BASE}/health` und `GET {API_BASE}/candidates` prüfen.
+2. Terminal: `NEXT_PUBLIC_API_BASE=/terminal`, dann `GET http://localhost:4317/terminal/health` und `GET http://localhost:4317/terminal/candidates` prüfen.
 3. Anruf: UI → `POST …/call` → Poll `GET …/calls/{id}` → nach Ende Profil auf Candidate.
 4. Keine Fit-/Score-Felder in Responses.
 5. Secrets nur in Env, nie im Repo.

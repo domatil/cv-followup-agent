@@ -94,8 +94,8 @@ export function SettingsView() {
               <code className="text-xs">/api/contract</code>
             </li>
             <li>
-              <code className="text-xs">NEXT_PUBLIC_API_BASE</code> auf den FastAPI-Origin
-              setzen und Terminal neu starten
+              <code className="text-xs">NEXT_PUBLIC_API_BASE=/terminal</code>. Next reicht
+              die Anfragen an FastAPI weiter. Der Browser bleibt auf diesem Origin.
             </li>
             <li>
               Agent-Callbacks:{" "}

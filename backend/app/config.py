@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     langfuse_host: str = "https://cloud.langfuse.com"
 
     company_name: str = "Praterwerk GmbH"
-    public_base_url: str = "http://localhost:8000"
+    public_base_url: str = "http://localhost:4317"
     database_url: str = f"sqlite:///{ROOT / 'data' / 'app.db'}"
 
     # Kept for the unfinished Grok realtime provider. Not used for analysis.

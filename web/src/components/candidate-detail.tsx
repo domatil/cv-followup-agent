@@ -11,7 +11,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { useCandidate } from "@/hooks/use-candidates";
 import {
   acknowledgeOpenPoints,
-  backendOrigin,
   completeIncomplete,
   completeInterview,
   createCallSession,
@@ -479,7 +478,7 @@ export function CandidateDetail({ id }: { id: string }) {
             ) : null}
             {candidate.hasCv ? (
               <a
-                href={`${backendOrigin()}/candidates/${candidate.id}/cv.pdf`}
+                href={`/candidates/${candidate.id}/cv.pdf`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(buttonVariants({ variant: "secondary" }), "inline-flex min-h-11 items-center")}

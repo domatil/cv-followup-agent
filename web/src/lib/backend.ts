@@ -1,7 +1,8 @@
 /**
  * Integration seam for the call-agent backend (P1/P2).
  * Sample mode: Next `/api/*` + runtime.ts
- * Backend mode: NEXT_PUBLIC_API_BASE → FastAPI with the same paths (see INTEGRATION.md)
+ * Backend mode: NEXT_PUBLIC_API_BASE is a relative prefix (usually `/terminal`).
+ * Next proxies FastAPI. The browser stays on this origin. See INTEGRATION.md.
  */
 
 import type {
@@ -31,17 +32,8 @@ export function apiBaseUrl(): string | null {
   return API_BASE || null;
 }
 
-const BACKEND_ORIGIN =
-  process.env.NEXT_PUBLIC_BACKEND_ORIGIN?.replace(/\/$/, "") ??
-  "http://127.0.0.1:8000";
-
-/** Origin for routes that are not part of the /terminal contract. */
-export function backendOrigin(): string {
-  return BACKEND_ORIGIN;
-}
-
 export async function parseJob(input: { text?: string; url?: string }): Promise<void> {
-  const res = await fetch(`${BACKEND_ORIGIN}/jobs`, {
+  const res = await fetch("/jobs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -59,7 +51,7 @@ export async function uploadCv(
 ): Promise<{ id: number; status: string; hint?: string; name?: string }> {
   const data = new FormData();
   data.append("file", file, file.name);
-  const res = await fetch(`${BACKEND_ORIGIN}/jobs/${jobId}/candidates`, {
+  const res = await fetch(`/jobs/${jobId}/candidates`, {
     method: "POST",
     body: data,
   });

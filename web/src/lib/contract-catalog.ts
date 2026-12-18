@@ -8,7 +8,7 @@ export const CONTRACT_CATALOG = {
   docs: "INTEGRATION.md",
   modes: {
     sample: "NEXT_PUBLIC_API_BASE empty → Terminal /api",
-    backend: "NEXT_PUBLIC_API_BASE = FastAPI origin; same paths",
+    backend: "NEXT_PUBLIC_API_BASE=/terminal; Next proxies FastAPI; same paths",
   },
   requiredEndpoints: [
     { method: "GET", path: "/candidates", response: "Candidate[]" },

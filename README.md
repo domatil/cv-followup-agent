@@ -9,20 +9,45 @@ No tone/emotion analysis. Every decision is a manual HR action.
 
 ## Run
 
+Setup once, from the repo root:
+
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env                       # LLM_MODE=mock works without any key
-python -m seed.seed --reset                # demo job + 3 CVs, parsed and planned
-uvicorn backend.app.main:app --port 8000
-cd frontend && streamlit run Plans.py      # second terminal
-python -m pytest -q tests                  # mock-mode tests, incl. a full websocket call
+cd web && npm install && cd ..
+cp .env.example .env
+cp web/.env.example web/.env.local
+python -m seed.seed --reset
 ```
 
-- `LLM_MODE=mock`: agents return hand-written fixtures from `fixtures/`, the call uses a scripted interviewer.
-- `LLM_MODE=live` + `LLM_API_KEY`: Grok (or any OpenAI-compatible API via `LLM_BASE_URL`) for parsing, planning, the interviewer (function calling), vision and profile.
-- `VOICE_PROVIDER=text`: browser speech-to-text/text-to-speech (Chrome/Edge) or typing. `grok` / `mazed`: TODO.
-- Langfuse: set `LANGFUSE_*` and every LLM call, tool call and guardrail hit is traced (session = candidate).
+In `.env`, call links use the Terminal:
+
+```bash
+PUBLIC_BASE_URL=http://localhost:4317
+```
+
+Start API, the LiveKit worker when `VOICE_PROVIDER=mazed`, and the Terminal:
+
+```bash
+scripts/dev.sh
+```
+
+Open http://localhost:4317. That is the only address. Next proxies FastAPI, which listens on 127.0.0.1:8000. Ctrl+C stops the stack. `scripts/stop.sh` stops the same processes by port.
+
+`VOICE_PROVIDER=text` uses the browser call page (speech or typing). `VOICE_PROVIDER=mazed` uses Percept-1 through LiveKit. The call page still loads from http://localhost:4317/call/<token>.
+
+```bash
+.venv/bin/python -m pytest -q tests
+```
+
+### Streamlit backup
+
+The Streamlit UI talks to FastAPI directly. It is not the address to open for the Terminal.
+
+```bash
+.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+cd frontend && ../.venv/bin/streamlit run Plans.py --server.address 127.0.0.1
+```
 
 See `GROK_BUILD_PLAN.md` (coordination, no API key mode) and `TEAM_BRIEFING_DE.md` (team briefing in German).
 

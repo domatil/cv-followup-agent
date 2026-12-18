@@ -16,19 +16,19 @@ Recruiters führen Bewerbungen vom Eingang bis zur Einstellung. Nach dem Follow-
 
 ## Run locally
 
+From the repo root, after `npm install` in this folder:
+
 ```bash
-npm install
-cp .env.example .env.local
-npm run dev -- -H 127.0.0.1 -p 4317
+scripts/dev.sh
 ```
 
-Open [http://127.0.0.1:4317](http://127.0.0.1:4317).
+Open [http://localhost:4317](http://localhost:4317).
 
 ## Agent andocken (P1 / P2)
 
 1. Pflicht-Endpoints + JSON-Shapes: [INTEGRATION.md](INTEGRATION.md)
 2. Typen: `src/lib/types.ts` · Katalog: `GET /api/contract`
-3. FastAPI-Origin setzen: `NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000`
+3. `NEXT_PUBLIC_API_BASE=/terminal`. Next proxies FastAPI. The browser stays on this origin.
 4. Optional Callbacks: `POST /api/agent/call-events`, `POST /api/agent/profile`  
    Beispiele: `fixtures/agent/*.example.json`
 

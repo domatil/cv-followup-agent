@@ -5,7 +5,7 @@ does not place a call on import. Start the worker with:
 
     python -m backend.app.voice.livekit_agent dev
 
-The API (uvicorn backend.app.main:app --port 8000) mints the candidate token.
+The API (uvicorn backend.app.main:app --host 127.0.0.1 --port 8000) mints the candidate token.
 Keys are read from settings. If a key is missing the worker stops before it
 connects, and no call is started.
 """
@@ -473,7 +473,8 @@ async def entrypoint(ctx: Any) -> None:
 def _load_worker():
     from livekit.agents import AgentServer, cli
 
-    server = AgentServer()
+    # Health port stays on loopback. Empty host would listen on every interface.
+    server = AgentServer(host="127.0.0.1")
     server.rtc_session(agent_name=AGENT_NAME)(entrypoint)
     return server, cli
 
