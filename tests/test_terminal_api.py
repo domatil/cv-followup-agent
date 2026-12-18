@@ -227,7 +227,9 @@ def test_profile_decision_notes_and_later_modules():
 
         messages = client.get(f"/terminal/candidates/{sofia['id']}/messages").json()
         assert messages and messages[0]["status"] == "sent_stub"
-        assert all(item["templateId"] == "offer_sent" for item in messages)
+        invites = [m for m in messages if m["templateId"] == "call_invite"]
+        assert invites and "/call/" in invites[0]["body"] and "nur Audio" in invites[0]["body"]
+        assert all(item["templateId"] in {"offer_sent", "call_invite"} for item in messages)
 
 
 def test_intake_pool_messages_and_filters_facts():

@@ -279,6 +279,15 @@ export type CallSession = {
   finishReason?: string | null;
   planProgress?: { current: number; total: number } | null;
   candidateConnected?: boolean;
+  /** Prepared candidate email with the call link (stub, HR sends it). */
+  invitation?: CallInvitation;
+};
+
+export type CallInvitation = {
+  to: string;
+  subject: string;
+  body: string;
+  messageId: string;
 };
 
 export type IntakePayload = {

@@ -1,5 +1,6 @@
 "use client";
 
+import { CallInvitationNotice } from "@/components/call-invitation";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
@@ -616,6 +617,11 @@ export function CandidateDetail({ id }: { id: string }) {
                         )}
                       </dd>
                     </div>
+                    {call.invitation ? (
+                      <div className="sm:col-span-2">
+                        <CallInvitationNotice name={candidate.fullName} invitation={call.invitation} />
+                      </div>
+                    ) : null}
                     {call.planProgress ? (
                       <div>
                         <dt className="text-xs text-[var(--terminal-muted)]">

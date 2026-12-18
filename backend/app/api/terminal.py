@@ -51,6 +51,10 @@ COMM_TEMPLATES = {
         "subject": "Ihre Bewerbung - {{job}}",
         "body": "Guten Tag {{name}},\n\nvielen Dank für Ihre Bewerbung. Wir gehen diesmal nicht weiter.\n\nMit freundlichen Grüßen\nHR",
     },
+    "call_invite": {
+        "subject": "Kurze Rückfragen zu Ihrer Bewerbung - {{job}}",
+        "body": "(built per call, see call_invitation)",
+    },
     "offer_sent": {
         "subject": "Angebot - {{job}}",
         "body": "Guten Tag {{name}},\n\nanbei unser Angebot für {{job}}.\n\nMit freundlichen Grüßen\nHR",
@@ -177,6 +181,26 @@ def reload_candidate(candidate_id: str, s: Session = Depends(get_session)):
     return candidate_out(s, cand)
 
 
+def call_invitation(cand, job_title: str, company: str, link: str, provider: str) -> dict:
+    """Candidate email with the call link. Stored as a stub, HR sends it from their own mail client."""
+    first = (cand.name or "").strip()
+    language = ("Das Gespräch findet auf Englisch statt.\n\n" if provider == "mazed" else "")
+    body = (
+        f"Guten Tag {first},\n\n"
+        f"vielen Dank für Ihre Bewerbung als {job_title} bei {company}.\n\n"
+        "Zu einigen Angaben in Ihrem Lebenslauf haben wir ein paar kurze Rückfragen. "
+        "Über den folgenden Link führen Sie ein etwa fünfminütiges Gespräch mit unserem KI-Assistenten:\n\n"
+        f"{link}\n\n"
+        "Das Gespräch ist nur Audio, ohne Kamera und ohne Bildschirmfreigabe. Es wird aufgezeichnet und "
+        "transkribiert, damit unser HR-Team Ihre Antworten nachlesen kann. Der Assistent trifft keine "
+        "Entscheidungen, das macht ausschließlich unser HR-Team.\n\n"
+        f"{language}"
+        "Sie können den Link jederzeit in den nächsten Tagen öffnen, am besten in Chrome mit Mikrofon.\n\n"
+        f"Mit freundlichen Grüßen\nHR-Team {company}"
+    )
+    return {"subject": f"Kurze Rückfragen zu Ihrer Bewerbung - {job_title}", "body": body}
+
+
 @router.post("/candidates/{candidate_id}/call")
 def create_call(candidate_id: str, body: CallIn | None = None, s: Session = Depends(get_session)):
     cand = find_candidate(s, candidate_id)
@@ -203,7 +227,24 @@ def create_call(candidate_id: str, body: CallIn | None = None, s: Session = Depe
         s.add(call)
         s.commit()
         s.refresh(call)
-    return map_call(s, call)
+    out = map_call(s, call)
+    job = s.get(Job, cand.job_id)
+    mail = call_invitation(cand, job.title if job else "", get_settings().company_name,
+                           out["candidateCallUrl"], call.provider)
+    if not protected_topic_hits(mail["subject"] + " " + mail["body"]):
+        now = datetime.now(timezone.utc)
+        row = CommMessageRow(candidate_id=cand.id, channel="email", template_id="call_invite",
+                             subject=mail["subject"], body=mail["body"], status="sent_stub",
+                             created_at=now, sent_at=now)
+        s.add(row)
+        s.flush()
+        record_event(s, cand.id, "communication.sent",
+                     {"templateId": "call_invite", "messageId": str(row.id), "callId": str(call.id)},
+                     actor_type="human", actor_id="HR")
+        s.commit()
+        out["invitation"] = {"to": cand.email or "", "subject": mail["subject"], "body": mail["body"],
+                             "messageId": str(row.id)}
+    return out
 
 
 @router.get("/calls/{call_id}")

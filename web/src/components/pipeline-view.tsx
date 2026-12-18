@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
+import { CallInvitationNotice } from "@/components/call-invitation";
 import { CandidateStatusPill } from "@/components/status-pill";
 import { useDetailPanel } from "@/components/swiss/detail-panel-context";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { useCandidates } from "@/hooks/use-candidates";
 import { createCallSession } from "@/lib/backend";
 import { formatAtDate, statusLabel, timeInStageDays } from "@/lib/labels";
 import { upsertCandidate } from "@/lib/store";
-import type { Candidate, CandidateStatus } from "@/lib/types";
+import type { CallSession, Candidate, CandidateStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type FilterId =
@@ -91,6 +92,7 @@ export function PipelineView() {
   const filter = (searchParams.get("filter") as FilterId) || "all";
   const jobFilter = searchParams.get("job");
   const [message, setMessage] = useState<string | null>(null);
+  const [invite, setInvite] = useState<{ name: string; invitation: NonNullable<CallSession["invitation"]> } | null>(null);
   const { panel, setPanel } = useDetailPanel();
   const selectedHref = panel?.href ?? null;
 
@@ -150,10 +152,12 @@ export function PipelineView() {
   async function onCreateCall(candidate: Candidate) {
     setBusyId(candidate.id);
     setMessage(null);
+    setInvite(null);
     setError(null);
     try {
       const session = await createCallSession(candidate.id);
       setMessage(`${candidate.fullName}: ${session.message}`);
+      setInvite(session.invitation ? { name: candidate.fullName, invitation: session.invitation } : null);
       upsertCandidate({
         ...candidate,
         status: "CALL_READY",
@@ -237,6 +241,7 @@ export function PipelineView() {
             {message}
           </p>
         ) : null}
+        {invite ? <CallInvitationNotice name={invite.name} invitation={invite.invitation} /> : null}
         {error ? (
           <p role="alert" className="border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 text-[12px] text-[var(--ink)]">
             {error}
