@@ -9,6 +9,8 @@ const backendOrigin = (process.env.BACKEND_ORIGIN || "http://127.0.0.1:8000").re
 const nextConfig: NextConfig = {
   /* config options here */
   agentRules: false,
+  // Hide the Next.js dev tools button (bottom left) during the demo.
+  devIndicators: false,
   experimental: {
     agentUpgrade: false,
   },
