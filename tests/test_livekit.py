@@ -292,6 +292,15 @@ def test_token_dispatch_without_network(monkeypatch):
         get_settings.cache_clear()
 
 
+def test_call_page_reads_transcription_incrementally():
+    """Agent streams stay non-final until they close, so the page must read chunks."""
+    script = (ROOT / "backend" / "app" / "static" / "call" / "call.js").read_text()
+    compact = " ".join(script.split())
+    assert 'lk.transcription_final"] === "false") return' not in compact
+    assert 'lk.transcription_final"] === "false") { return' not in compact
+    assert "for await (const chunk of reader)" in compact
+
+
 def test_livekit_route_reports_missing_keys(monkeypatch):
     monkeypatch.setenv("MAZED_API_KEY", "")
     monkeypatch.setenv("LIVEKIT_URL", "")

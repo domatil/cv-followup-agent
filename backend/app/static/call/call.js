@@ -11,7 +11,7 @@ let listening = false;
 let autoListen = true;
 let provider = "text";
 let room = null;
-const seenSegments = new Set();
+const segmentBubbles = new Map();
 
 function setStatus(text, live = false) {
   $("status").textContent = text;
@@ -134,22 +134,70 @@ function transcriptIdentity(participantInfo) {
   return participantInfo.identity || "";
 }
 
+function scrollLog() {
+  const log = $("log");
+  log.scrollTop = log.scrollHeight;
+}
+
+function openSegment(segmentId, kind) {
+  const div = document.createElement("div");
+  div.className = `msg ${kind}`;
+  const who = document.createElement("span");
+  who.className = "who";
+  who.textContent = kind === "agent" ? "AI assistant" : "You";
+  const body = document.createElement("span");
+  body.className = "body";
+  div.appendChild(who);
+  div.appendChild(body);
+  $("log").appendChild(div);
+  const entry = { el: div, body };
+  if (segmentId) segmentBubbles.set(segmentId, entry);
+  return entry;
+}
+
+function streamPiece(chunk) {
+  return typeof chunk === "string" ? chunk : String(chunk ?? "");
+}
+
 async function onTranscription(reader, participantInfo) {
-  const attrs = (reader.info && reader.info.attributes) || {};
-  if (attrs["lk.transcription_final"] === "false") return;
-  const segmentId = attrs["lk.segment_id"];
-  if (segmentId && seenSegments.has(segmentId)) return;
-  let message = "";
-  try {
-    message = await reader.readAll();
-  } catch (_) {
+  const identity = transcriptIdentity(participantInfo);
+  // The worker sends the transcript that stays in time with the audio.
+  // The Percept-1 participant repeats that text, so those streams are skipped.
+  if (identity.startsWith("percept-1-")) {
+    try {
+      for await (const chunk of reader) {
+        void chunk;
+      }
+    } catch (_) {}
     return;
   }
-  message = (message || "").trim();
-  if (!message) return;
-  if (segmentId) seenSegments.add(segmentId);
-  const identity = transcriptIdentity(participantInfo);
-  addMsg(identity.startsWith("candidate-") ? "candidate" : "agent", message);
+  const attrs = (reader.info && reader.info.attributes) || {};
+  const segmentId = attrs["lk.segment_id"] || "";
+  const isFinal = attrs["lk.transcription_final"] === "true";
+  const candidate = identity.startsWith("candidate-");
+  let entry = segmentId ? segmentBubbles.get(segmentId) : null;
+  try {
+    if (!candidate) {
+      for await (const chunk of reader) {
+        const piece = streamPiece(chunk);
+        if (!piece) continue;
+        if (!entry) entry = openSegment(segmentId, "agent");
+        entry.body.textContent += piece;
+        scrollLog();
+      }
+      return;
+    }
+    let message = "";
+    for await (const chunk of reader) {
+      message += streamPiece(chunk);
+      const shown = message.trim();
+      if (!shown) continue;
+      if (!entry) entry = openSegment(segmentId, "candidate");
+      entry.body.textContent = shown;
+      entry.el.classList.toggle("interim", !isFinal);
+      scrollLog();
+    }
+  } catch (_) {}
 }
 
 async function startMazed() {

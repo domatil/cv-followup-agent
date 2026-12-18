@@ -17,6 +17,7 @@ button.danger { color:var(--danger); }
 .msg { margin: 0 0 12px; max-width: 85%; padding: 10px 14px; border-radius: 12px; }
 .msg.agent { background:#eef2ff; }
 .msg.candidate { background:#f1f3f5; margin-left:auto; }
+.msg.interim { color: var(--muted); }
 .msg.system { background:none; color:var(--muted); font-size:13px; max-width:100%; padding:0 2px; }
 .msg .who { font-size:12px; color:var(--muted); display:block; margin-bottom:2px; }
 .controls { display:flex; gap:8px; margin-top:12px; }
