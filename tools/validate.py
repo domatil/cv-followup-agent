@@ -124,6 +124,16 @@ def main() -> int:
                 lines.append(f"  {msg}")
         else:
             lines.append(f"OK   {rel}{summary}")
+    from seed import demo
+    from seed.demo_people import PEOPLE
+
+    demo_hits = demo.check_texts()
+    if demo_hits:
+        errors.extend(demo_hits)
+        lines.append("FAIL seed/demo_people.py")
+        lines.extend(f"  {msg}" for msg in demo_hits)
+    else:
+        lines.append(f"OK   seed/demo_people.py  {len(PEOPLE)} demo people, no protected topics")
     lines.append("")
     if errors:
         lines.append(f"FAILED: {len(errors)} error(s)")

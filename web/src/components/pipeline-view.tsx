@@ -145,7 +145,7 @@ export function PipelineView() {
   }
 
   return (
-    <AppShell wide eyebrow={`Sample · ${readyCount} bereit`}>
+    <AppShell wide eyebrow={`${process.env.NEXT_PUBLIC_API_BASE ? "Live" : "Sample"} · ${readyCount} bereit`}>
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1.5">

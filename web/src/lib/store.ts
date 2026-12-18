@@ -4,8 +4,11 @@ import type { Candidate } from "@/lib/types";
 type Listener = () => void;
 const listeners = new Set<Listener>();
 
-let clientSnapshot: Candidate[] = CANDIDATES.map((c) => c);
-const serverSnapshot: Candidate[] = CANDIDATES.map((c) => c);
+// With a backend the list starts empty until /terminal/candidates answers,
+// so the sample people never flash up during a demo.
+const USE_SAMPLE = !process.env.NEXT_PUBLIC_API_BASE;
+let clientSnapshot: Candidate[] = USE_SAMPLE ? CANDIDATES.map((c) => c) : [];
+const serverSnapshot: Candidate[] = USE_SAMPLE ? CANDIDATES.map((c) => c) : [];
 let hydrated = false;
 
 function emit() {

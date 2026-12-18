@@ -2,6 +2,7 @@
 
     python -m seed.seed            # keeps existing data, adds a new job
     python -m seed.seed --reset    # wipes data/app.db first
+    python -m seed.seed --reset --minimal   # only the original job and 3 CVs, no demo desk
 """
 import sys
 
@@ -14,7 +15,7 @@ from backend.app.services import pipeline
 SEED = ROOT / "seed"
 
 
-def main(reset: bool = False) -> None:
+def main(reset: bool = False, demo: bool = False) -> None:
     if reset:
         from sqlmodel import SQLModel
 
@@ -29,7 +30,12 @@ def main(reset: bool = False) -> None:
             cand = pipeline.add_candidate(s, job.id, pdf.read_bytes(), pdf.name)
             plan = pipeline.latest_plan(s, cand.id)
             print(f"  candidate {cand.id}: {cand.name} -> {cand.status}, {len(plan.plan_json['questions'])} questions")
+        if demo:
+            from . import demo as demo_desk
+
+            people = demo_desk.load(s, job)
+            print(f"demo desk: 2 more jobs, {len(people)} fictional candidates")
 
 
 if __name__ == "__main__":
-    main(reset="--reset" in sys.argv)
+    main(reset="--reset" in sys.argv, demo="--minimal" not in sys.argv)
