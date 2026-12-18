@@ -11,7 +11,21 @@ let listening = false;
 let autoListen = true;
 let provider = "text";
 let room = null;
+let candidateName = "";
+let currentLabel = "AI assistant";
+let hlQueue = Promise.resolve();
+let currentQid = null;   // question whose passage is marked now
+let allHighlights = [];  // every question's highlight event (Percept-1 check)
 const segmentBubbles = new Map();
+const BROWSER_TOPIC = "cv-followup";
+const AFTER_MARK_MS = 350; // short pause after the zoom-and-mark animation, then the question is spoken
+const TOPICS = {
+  gap: "Gap in your timeline",
+  inconsistency: "Two details that do not match",
+  vague_claim: "Needs a bit more detail",
+  requirement: "A requirement of the role",
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function setStatus(text, live = false) {
   $("status").textContent = text;
@@ -66,7 +80,7 @@ function setupRecognition() {
   recognition.interimResults = true;
   recognition.continuous = false;
   let finalText = "";
-  recognition.onstart = () => { listening = true; finalText = ""; $("micBtn").classList.add("listening"); $("micLabel").textContent = "Listening…"; };
+  recognition.onstart = () => { listening = true; finalText = ""; $("micBtn").classList.add("listening"); $("micLabel").textContent = "Listening\u2026"; };
   recognition.onresult = (e) => {
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -98,13 +112,138 @@ function sendAnswer(text) {
   if (!text || ended) return;
   addMsg("candidate", text);
   send({ type: "candidate_text", text, lang });
-  setStatus("Thinking…", true);
+  setStatus("Thinking\u2026", true);
+}
+
+// ---------- CV highlight ----------
+async function onHighlight(msg) {
+  currentQid = msg.question_id;
+  const progress = $("cvProgress");
+  $("cvQuestion").hidden = true;
+  $("cvNote").hidden = true;
+  if (msg.index) {
+    progress.hidden = false;
+    progress.textContent = `Question ${msg.index} of ${msg.total}`;
+    $("cvTopic").textContent = TOPICS[msg.kind] || TOPICS.requirement;
+  } else {
+    progress.hidden = true;
+    $("cvTopic").textContent = ended ? "The call has ended." : "The assistant will show you what each question is about.";
+  }
+  // The video: zoom out, zoom in on the passage, mark it live. Logistics and the end only zoom out.
+  const shown = msg.index ? await CvHighlight.show(msg) : (await CvHighlight.clear(), false);
+  $("cvPanel").classList.toggle("active", shown);
+  $("cvNote").hidden = !msg.note || shown;  // the pale text in the CV replaces the note
+  $("cvNote").textContent = msg.note || "";
+  currentLabel = msg.index ? `Question ${msg.index} of ${msg.total}` : "AI assistant";
+  if (shown || msg.note) await sleep(AFTER_MARK_MS);
+}
+
+// Percept-1 check: which plan question is the assistant asking right now? Word overlap with each question.
+const words = (t) => new Set(t.normalize("NFKD").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(" ").filter((w) => w.length > 3));
+function matchQuestion(spoken) {
+  const said = words(spoken);
+  let best = null, bestScore = 0;
+  for (const h of allHighlights) {
+    const q = words(h.question || "");
+    if (!q.size) continue;
+    let hit = 0;
+    q.forEach((w) => { if (said.has(w)) hit++; });
+    const score = hit / q.size;
+    if (score > bestScore) { bestScore = score; best = h; }
+  }
+  return bestScore >= 0.45 ? best : null;
+}
+function checkSpokenQuestion(spoken) {
+  if (!allHighlights.length || spoken.length < 30) return;
+  const h = matchQuestion(spoken);
+  if (h && h.question_id !== currentQid) {
+    currentQid = h.question_id;  // wrong or missing mark: show the right passage
+    hlQueue = hlQueue.then(() => onHighlight(h)).catch(() => {});
+  }
+}
+
+// What the assistant says is shown as a subtitle on the CV, like in a video.
+function showSubtitle(text) {
+  $("cvQuestionLabel").textContent = currentLabel;
+  $("cvQuestionText").textContent = text;
+  $("cvQuestion").hidden = false;
+  $("cvQuestion").style.animation = "none";
+  void $("cvQuestion").offsetWidth;
+  $("cvQuestion").style.animation = "";
+}
+
+// ---------- closing summary ----------
+function showSummary(msg) {
+  const list = $("summaryList");
+  list.innerHTML = "";
+  for (const it of msg.items || []) {
+    const li = document.createElement("li");
+    const head = document.createElement("div");
+    head.className = "s-topic";
+    head.textContent = it.topic;
+    if (it.cv) {
+      const cv = document.createElement("mark");
+      cv.textContent = it.cv;
+      head.append(" \u00b7 ", cv);
+    }
+    const q = document.createElement("div");
+    q.className = "s-question";
+    q.textContent = it.question;
+    const a = document.createElement("div");
+    a.className = "s-answer";
+    a.textContent = `\u201c${it.answer}\u201d`;
+    li.append(head, q, a);
+    list.appendChild(li);
+  }
+  $("summary").hidden = !(msg.items && msg.items.length);
+}
+
+async function loadCv() {
+  try {
+    await CvHighlight.load(`/call/${token}/cv.pdf`, $("cvPages"), $("cvScroll"));
+    // Second check next to the server's: never show a CV that does not carry this candidate's name.
+    if (candidateName && !CvHighlight.contains(candidateName)) throw new Error("wrong CV");
+  } catch (_) {
+    $("cvPages").innerHTML = '<div class="cv-loading">Your CV could not be shown. The HR team has been informed.</div>';
+  }
+}
+
+// After the call: show the updated CV, with the additions from the call bold and shaded.
+async function loadUpdatedCv() {
+  const url = `/call/${token}/cv_updated.pdf`;
+  for (let i = 0; i < 12; i++) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (res.ok) {
+      try {
+        await CvHighlight.clear();
+        CvHighlight.setFree(true);
+        await CvHighlight.load(URL.createObjectURL(await res.blob()), $("cvPages"), $("cvScroll"));
+        if (candidateName && !CvHighlight.contains(candidateName)) throw new Error("wrong CV");
+        $("cvTitle").textContent = "Your updated CV";
+        $("cvTopic").textContent = "What you added in the call is shown in bold on a yellow background.";
+        $("cvPanel").classList.add("updated");
+        $("cvDownload").href = url;
+        $("cvDownload").hidden = false;
+        $("cvScroll").scrollTo({ top: 0 });
+      } catch (_) {
+        CvHighlight.setFree(false);
+        await loadCv();
+      }
+      return;
+    }
+    await sleep(1000);
+  }
 }
 
 async function onMessage(ev) {
   const msg = JSON.parse(ev.data);
-  if (msg.type === "agent_text") {
+  if (msg.type === "highlight") {
+    await onHighlight(msg);
+  } else if (msg.type === "summary") {
+    showSummary(msg);
+  } else if (msg.type === "agent_text") {
     addMsg("agent", msg.text);
+    showSubtitle(msg.text);
     setStatus("Assistant speaking", true);
     await speak(msg.text);
     setStatus(ended ? "Call ended" : "Your turn", !ended);
@@ -123,8 +262,21 @@ function finish() {
   if (ended) return;
   ended = true;
   setStatus("Call ended");
+  CvHighlight.clear();
+  $("cvProgress").hidden = true;
+  $("cvNote").hidden = true;
+  $("cvTopic").textContent = "The call has ended.";
+  $("cvQuestion").hidden = true;
+  $("cvPanel").classList.remove("active");
+  $("cvNote").hidden = true;
+  loadUpdatedCv();
   if (recognition && listening) recognition.abort();
-  setTimeout(() => { $("callArea").hidden = true; $("done").hidden = false; }, 1500);
+  // Keep the conversation visible; replace the controls with the thank-you card and the summary.
+  setTimeout(() => {
+    document.querySelector(".controls").hidden = true;
+    $("interim").hidden = true;
+    $("done").hidden = false;
+  }, 1500);
 }
 
 // ---------- LiveKit (Percept-1) ----------
@@ -183,6 +335,8 @@ async function onTranscription(reader, participantInfo) {
         if (!piece) continue;
         if (!entry) entry = openSegment(segmentId, "agent");
         entry.body.textContent += piece;
+        showSubtitle(entry.body.textContent);  // Percept-1's words as the subtitle under the CV
+        checkSpokenQuestion(entry.body.textContent);
         scrollLog();
       }
       return;
@@ -233,7 +387,18 @@ async function startMazed() {
     }
   });
   room.on(LK.RoomEvent.Disconnected, () => { if (!ended) finish(); });
+  room.on(LK.RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
+    if (topic && topic !== BROWSER_TOPIC) return;
+    try {
+      const msg = JSON.parse(new TextDecoder().decode(payload));
+      if (msg.type === "highlight" && msg.question_id !== currentQid) {
+        currentQid = msg.question_id;
+        hlQueue = hlQueue.then(() => onHighlight(msg)).catch(() => {});
+      }
+    } catch (_) {}
+  });
   room.registerTextStreamHandler("lk.transcription", onTranscription);
+  fetch(`/call/${token}/highlights`).then((r) => r.json()).then((h) => { allHighlights = h; }).catch(() => {});
   try {
     await room.connect(creds.url, creds.token);
     await room.startAudio();
@@ -252,7 +417,9 @@ function startText() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/call/${token}`);
   ws.onopen = () => { setStatus("Connected", true); send({ type: "start" }); };
-  ws.onmessage = onMessage;
+  // Messages are handled one after another so a highlight is visible before its question is spoken.
+  let queue = Promise.resolve();
+  ws.onmessage = (ev) => { queue = queue.then(() => onMessage(ev)).catch(() => {}); };
   ws.onclose = () => { if (!ended) { addMsg("system", "Connection closed."); finish(); } };
 }
 
@@ -262,6 +429,7 @@ async function init() {
     const info = await (await fetch(`/call/${token}/info`)).json();
     provider = info.provider || "text";
     $("company").textContent = info.company;
+    candidateName = info.candidate_name || "";
     $("title").textContent = info.job_title;
     if (provider === "mazed") {
       $("hello").textContent = `Hello ${info.candidate_first_name}! This call takes about 5 minutes and is in English. It is audio only. The assistant uses your microphone.`;
@@ -277,6 +445,7 @@ async function init() {
     $("startBtn").disabled = true;
   }
   speechSynthesis && speechSynthesis.getVoices();
+  loadCv();
 }
 
 $("startBtn").onclick = () => {

@@ -19,31 +19,62 @@
   <p class="disclosure">
     You are talking to an <strong>AI assistant</strong>. It only asks a few questions about your CV and
     does not make any decisions. People in the HR team review your CV and this conversation.
+    While it asks, the passage of your CV the question is about is <mark>highlighted</mark> on the left.
   </p>
 
-  <section id="intro" class="card">
-    <p id="hello">Hello! This call takes about 5 minutes. You can speak (Chrome or Edge) or type your answers.</p>
-    <button id="startBtn" class="primary">Start the call</button>
-  </section>
+  <div class="stage">
+    <section class="cv-panel" id="cvPanel">
+      <div class="cv-head">
+        <div>
+          <div class="cv-title" id="cvTitle">Your CV</div>
+          <div class="cv-topic" id="cvTopic">The assistant will show you what each question is about.</div>
+        </div>
+        <div class="cv-progress" id="cvProgress" hidden></div>
+        <a class="cv-download" id="cvDownload" hidden download="cv_updated.pdf">Download PDF</a>
+      </div>
+      <div class="cv-scroll" id="cvScroll">
+        <div class="cv-pages" id="cvPages"><div class="cv-loading">Loading your CV…</div></div>
+        <div class="cv-note" id="cvNote" hidden></div>
+      </div>
+      <div class="cv-subtitle" id="cvQuestion" hidden>
+        <span class="cv-q-label" id="cvQuestionLabel">AI assistant</span>
+        <span id="cvQuestionText"></span>
+      </div>
+    </section>
 
-  <section id="callArea" hidden>
-    <div id="log" class="log" aria-live="polite"></div>
+    <div class="side">
+      <section id="intro" class="card">
+        <p id="hello">Hello! This call takes about 5 minutes. You can speak (Chrome or Edge) or type your answers.</p>
+        <button id="startBtn" class="primary">Start the call</button>
+      </section>
 
-    <div class="controls">
-      <button id="micBtn" title="Speak your answer">🎤 <span id="micLabel">Speak</span></button>
-      <input id="textInput" placeholder="…or type your answer and press Enter" autocomplete="off">
-      <button id="sendBtn">Send</button>
-      <button id="hangupBtn" class="danger">End call</button>
+      <section id="done" class="card" hidden>
+        <h2>Thank you!</h2>
+        <p>The call has ended. The HR team will get back to you.</p>
+        <div id="summary" hidden>
+          <h3>Summary: what you added to your application</h3>
+          <p class="summary-hint">The assistant noted these answers for the HR team. Nothing was decided or rated.</p>
+          <ol id="summaryList" class="summary-list"></ol>
+        </div>
+      </section>
+      <section id="callArea" hidden>
+        <div id="log" class="log" aria-live="polite"></div>
+
+        <div class="controls">
+          <button id="micBtn" title="Speak your answer">🎤 <span id="micLabel">Speak</span></button>
+          <input id="textInput" placeholder="…or type your answer and press Enter" autocomplete="off">
+          <button id="sendBtn">Send</button>
+          <button id="hangupBtn" class="danger">End call</button>
+        </div>
+        <div class="interim" id="interim"></div>
+      </section>
+
     </div>
-    <div class="interim" id="interim"></div>
-  </section>
-
-  <section id="done" class="card" hidden>
-    <h2>Thank you!</h2>
-    <p>The call has ended. The HR team will get back to you.</p>
-  </section>
+  </div>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.16.1/dist/livekit-client.umd.js"></script>
+<script src="/static/call/cv_highlight.js"></script>
 <script src="/static/call/call.js"></script>
 </body>
 </html>
