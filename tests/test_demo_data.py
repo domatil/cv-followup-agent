@@ -12,10 +12,10 @@ import json
 from sqlmodel import Session, select
 from backend.app.db import engine
 from backend.app.models import Call, Candidate, Decision, EnrichedProfileRow, InterviewPlanRow, Job
-from backend.app.services.terminal_view import public_status
+from backend.app.services.terminal_view import candidate_out, public_status
 from backend.app.schemas.profile import EnrichedProfile
 from backend.app.agents import guardrails
-out = {"jobs": 0, "candidates": 0, "stages": [], "plan_over": [], "quote_missing": [], "evaluative": [], "protected": []}
+out = {"empty": [], "jobs": 0, "candidates": 0, "stages": [], "plan_over": [], "quote_missing": [], "evaluative": [], "protected": []}
 with Session(engine) as s:
     out["jobs"] = len(s.exec(select(Job)).all())
     for c in s.exec(select(Candidate)).all():
@@ -23,6 +23,25 @@ with Session(engine) as s:
         prof = s.exec(select(EnrichedProfileRow).where(EnrichedProfileRow.candidate_id == c.id)).first()
         dec = s.exec(select(Decision).where(Decision.candidate_id == c.id)).first()
         out["stages"].append(public_status(c, bool(prof), dec))
+        view = candidate_out(s, c)
+        st = view["status"]
+        if st == "INCOMPLETE":
+            pass  # no CV by definition; the page shows the next step
+        elif st == "NEW":
+            if not view["hasCv"]:
+                out["empty"].append(f"{c.name}: NEW without CV file")
+        else:
+            a = view.get("cvAnalysis") or {}
+            if not a.get("experience"):
+                out["empty"].append(f"{c.name}: no CV analysis")
+            if not view["planQuestions"]:
+                out["empty"].append(f"{c.name}: no planned questions")
+            if not view["requirementCoverage"]:
+                out["empty"].append(f"{c.name}: no requirement coverage")
+            if not view["highlights"]:
+                out["empty"].append(f"{c.name}: no highlights")
+            if view.get("profile") and not any(r.get("facts") or r.get("quotes") for r in view["profile"]["requirements"]):
+                out["empty"].append(f"{c.name}: profile without facts")
         plan = s.exec(select(InterviewPlanRow).where(InterviewPlanRow.candidate_id == c.id)).first()
         if plan and sum(q["max_seconds"] for q in plan.plan_json["questions"]) > 300:
             out["plan_over"].append(c.name)
@@ -62,6 +81,7 @@ def test_demo_desk_is_large_and_covers_every_stage(tmp_path):
                 "OFFER_DECLINED", "HIRED", "WITHDRAWN"}
     assert expected <= set(out["stages"])
     assert out["plan_over"] == []
+    assert out["empty"] == [], out["empty"]
     assert out["quote_missing"] == []
     assert out["evaluative"] == []
     assert out["protected"] == []

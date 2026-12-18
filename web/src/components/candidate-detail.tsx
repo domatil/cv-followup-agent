@@ -1,6 +1,7 @@
 "use client";
 
 import { CallInvitationNotice } from "@/components/call-invitation";
+import { CvAnalysisSection, NoProfileNotice } from "@/components/cv-analysis";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
@@ -641,6 +642,10 @@ export function CandidateDetail({ id }: { id: string }) {
               </section>
             )}
 
+            {!candidate.profile ? <NoProfileNotice candidate={candidate} /> : null}
+
+            {candidate.cvAnalysis ? <CvAnalysisSection analysis={candidate.cvAnalysis} /> : null}
+
             {candidate.requirementCoverage && candidate.requirementCoverage.length > 0 ? (
               <section className="space-y-2">
                 <h2 className="text-lg font-semibold">Abdeckung im Lebenslauf</h2>
@@ -722,14 +727,7 @@ export function CandidateDetail({ id }: { id: string }) {
               </section>
             ) : null}
 
-            {!candidate.profile ? (
-              <section className="border border-dashed border-[var(--terminal-line)] px-4 py-8">
-                <h2 className="text-lg font-semibold">Noch kein Profil</h2>
-                <p className="mt-1 text-sm text-[var(--terminal-muted)]">
-                  Nach dem Follow-up-Anruf erscheint hier das Faktenprofil.
-                </p>
-              </section>
-            ) : (
+            {!candidate.profile ? null : (
               <>
                 <section className="space-y-3">
                   <div className="flex flex-wrap items-end justify-between gap-2">

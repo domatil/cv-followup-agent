@@ -288,6 +288,11 @@ def load_person(s: Session, p: dict, jobs: dict[str, Job]) -> Candidate:
         if stage == "INCOMPLETE":
             cand.terminal_status = "INCOMPLETE"
             cand.cv_file_name = None
+        elif p.get("ex"):
+            # CV received as PDF, analysis by Grok Build still pending (no cv_json, no plan yet).
+            md = cv_markdown(build_cv(p))
+            cand.cv_text = md
+            cand.cv_pdf_path = write_pdf(slug, md)
         s.add(cand)
         return cand
 

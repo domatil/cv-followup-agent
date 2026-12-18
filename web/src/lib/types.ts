@@ -206,6 +206,16 @@ export type TranscriptTurn = {
   lang?: string | null;
 };
 
+export type CvAnalysis = {
+  experience: { id?: string; company: string; role: string; start?: string | null; end?: string | null; description?: string }[];
+  education: { id?: string; institution: string; degree: string; field?: string | null; start?: string | null; end?: string | null }[];
+  skills: { name: string; context?: string | null }[];
+  languages: { language: string; level?: string | null }[];
+  gaps: { id: string; start: string; end: string; months: number }[];
+  vagueClaims: { id: string; text: string; whyUnclear: string }[];
+  inconsistencies: { id: string; description: string }[];
+};
+
 export type Candidate = {
   id: string;
   slug: string;
@@ -240,6 +250,8 @@ export type Candidate = {
   differsFromCv?: boolean;
   transcript?: TranscriptTurn[];
   profile?: CandidateProfile;
+  /** CV facts before any call (backend mode). */
+  cvAnalysis?: CvAnalysis | null;
   decision: Decision;
   decisionRecord?: DecisionRecord | null;
   decisionNote?: string;

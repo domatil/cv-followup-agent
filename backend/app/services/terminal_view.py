@@ -364,7 +364,47 @@ def _call_message(status: str) -> str:
     }.get(status, "Anruf-Link bereit.")
 
 
-def _highlights(profile: dict | None, german: bool, differs: bool) -> list[str]:
+def cv_analysis(cv: dict | None) -> dict | None:
+    """What the CV says, before any call: experience, skills, languages and what is unclear."""
+    if not cv:
+        return None
+    return {
+        "experience": [{"id": e.get("id"), "company": e.get("company"), "role": e.get("role"),
+                        "start": e.get("start"), "end": e.get("end"), "description": e.get("description")}
+                       for e in cv.get("experience") or []],
+        "education": [{"id": e.get("id"), "institution": e.get("institution"), "degree": e.get("degree"),
+                       "field": e.get("field"), "start": e.get("start"), "end": e.get("end")}
+                      for e in cv.get("education") or []],
+        "skills": [{"name": s.get("name"), "context": s.get("context")} for s in cv.get("skills") or []],
+        "languages": [{"language": l.get("language"), "level": l.get("stated_level")}
+                      for l in cv.get("languages") or []],
+        "gaps": [{"id": g.get("id"), "start": g.get("start"), "end": g.get("end"), "months": g.get("months")}
+                 for g in cv.get("gaps") or []],
+        "vagueClaims": [{"id": v.get("id"), "text": v.get("text"), "whyUnclear": v.get("why_unclear")}
+                        for v in cv.get("vague_claims") or []],
+        "inconsistencies": [{"id": i.get("id"), "description": i.get("description")}
+                            for i in cv.get("inconsistencies") or []],
+    }
+
+
+def _cv_highlights(cv: dict | None) -> list[str]:
+    if not cv:
+        return []
+    notes = []
+    gaps = cv.get("gaps") or []
+    if gaps:
+        notes.append(f"Lücke im CV ({gaps[0].get('months')} Monate)")
+    if cv.get("inconsistencies"):
+        notes.append("Widerspruch im CV")
+    vague = cv.get("vague_claims") or []
+    if vague:
+        notes.append(f"{len(vague)} vage Angabe{'n' if len(vague) > 1 else ''}")
+    return notes or ["Keine Lücken oder Widersprüche im CV"]
+
+
+def _highlights(profile: dict | None, german: bool, differs: bool, cv: dict | None = None) -> list[str]:
+    if not profile:
+        return _cv_highlights(cv)
     notes = []
     if differs:
         notes.append("Weicht vom CV ab")
@@ -443,7 +483,8 @@ def candidate_out(session: Session, cand: Candidate) -> dict:
         "source": cand.source or "CV upload",
         "appliedAt": iso(cand.created_at),
         "assigneeId": cand.assignee_id,
-        "highlights": _highlights(profile_row.profile_json if profile_row else None, german, differs),
+        "highlights": _highlights(profile_row.profile_json if profile_row else None, german, differs, cand.cv_json),
+        "cvAnalysis": cv_analysis(cand.cv_json),
         "planQuestions": plan_questions(plan),
         "requirementCoverage": requirement_coverage(plan),
         "preprocessingHint": hint,
