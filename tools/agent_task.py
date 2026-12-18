@@ -140,8 +140,8 @@ def plan_task(slug_arg: str) -> int:
     input_text = (
         f"Job JSON (fixtures/job_parsed.json):\n{job_json}\n\n"
         f"CV JSON (fixtures/cv/{slug}.json):\n{cv_json}\n\n"
-        "Also satisfy tools.validate: no protected-topic wording in any question, "
-        "sum of max_seconds <= 300, and at most one show_request."
+        "Also satisfy tools.validate: no protected-topic wording in any question "
+        "and sum of max_seconds <= 300. The call is audio only. Do not ask the candidate to show work."
     )
     task = _render(
         title=f"Write the interview plan fixture for {slug}.",

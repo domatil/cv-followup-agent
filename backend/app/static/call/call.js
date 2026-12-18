@@ -6,7 +6,6 @@ const LOCALES = { en: "en-US", de: "de-AT" };
 let ws = null;
 let lang = "en";
 let ended = false;
-let pendingShare = null;
 let recognition = null;
 let listening = false;
 let autoListen = true;
@@ -109,17 +108,10 @@ async function onMessage(ev) {
     setStatus("Assistant speaking", true);
     await speak(msg.text);
     setStatus(ended ? "Call ended" : "Your turn", !ended);
-    if (!ended && autoListen && !pendingShare) listen();
+    if (!ended && autoListen) listen();
   } else if (msg.type === "switch_language") {
     lang = msg.lang;
     addMsg("system", lang === "de" ? "Language: German" : "Language: English");
-  } else if (msg.type === "request_screen_share") {
-    pendingShare = msg.question_id;
-    $("sharePrompt").textContent = "Optional: share your screen to show your work. Only one screenshot of the screen is saved, no camera.";
-    $("shareBox").hidden = false;
-  } else if (msg.type === "screen_received") {
-    addMsg("system", "Screen received: " + msg.description);
-    if (autoListen) listen();
   } else if (msg.type === "ended") {
     finish();
   } else if (msg.type === "error") {
@@ -133,73 +125,6 @@ function finish() {
   setStatus("Call ended");
   if (recognition && listening) recognition.abort();
   setTimeout(() => { $("callArea").hidden = true; $("done").hidden = false; }, 1500);
-}
-
-function captureFrame(video) {
-  const scale = Math.min(1, 1280 / video.videoWidth);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
-  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.8);
-}
-
-async function postSnapshot(image) {
-  const res = await fetch(`/call/${token}/snapshot`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ image, question_id: pendingShare }),
-  });
-  if (!res.ok) throw new Error("could not store the screenshot");
-  return res.json();
-}
-
-// ---------- screen share ----------
-async function shareScreen() {
-  try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-    const video = $("shareVideo");
-    video.srcObject = stream;
-    video.hidden = false;
-    await new Promise((r) => (video.onloadedmetadata = r));
-    await new Promise((r) => setTimeout(r, 800));
-    const image = captureFrame(video);
-    stream.getTracks().forEach((t) => t.stop());
-    video.hidden = true;
-    send({ type: "screen_snapshot", question_id: pendingShare, image });
-    addMsg("system", "Screenshot sent. The assistant is looking at it…");
-  } catch (e) {
-    send({ type: "screen_share_declined", question_id: pendingShare });
-    addMsg("system", "Screen sharing skipped.");
-  }
-  pendingShare = null;
-  $("shareBox").hidden = true;
-}
-
-async function shareScreenMazed() {
-  const LK = window.LivekitClient;
-  if (!room || !LK) return;
-  try {
-    await room.localParticipant.setScreenShareEnabled(true);
-    const pub = room.localParticipant.getTrackPublication(LK.Track.Source.ScreenShare);
-    const video = $("shareVideo");
-    if (!pub || !pub.track) throw new Error("no screen track");
-    pub.track.attach(video);
-    video.hidden = false;
-    if (!video.videoWidth) {
-      await new Promise((resolve) => {
-        video.onloadedmetadata = resolve;
-        setTimeout(resolve, 1500);
-      });
-    }
-    await new Promise((r) => setTimeout(r, 400));
-    if (!video.videoWidth) throw new Error("frame not ready");
-    const image = captureFrame(video);
-    await postSnapshot(image);
-    addMsg("system", "Screenshot saved for HR. You can keep sharing so the assistant can see the screen.");
-  } catch (e) {
-    addMsg("system", "Screen sharing skipped.");
-  }
 }
 
 // ---------- LiveKit (Percept-1) ----------
@@ -227,29 +152,12 @@ async function onTranscription(reader, participantInfo) {
   addMsg(identity.startsWith("candidate-") ? "candidate" : "agent", message);
 }
 
-function onRoomData(payload, _participant, _kind, topic) {
-  if (topic !== "cv-followup") return;
-  let msg;
-  try {
-    msg = JSON.parse(new TextDecoder().decode(payload));
-  } catch (_) {
-    return;
-  }
-  if (msg.type === "request_screen_share") {
-    pendingShare = msg.question_id;
-    if (msg.prompt) $("sharePrompt").textContent = msg.prompt;
-    $("shareBox").hidden = false;
-  }
-}
-
 async function startMazed() {
   $("intro").hidden = true;
   $("callArea").hidden = false;
   $("micBtn").hidden = true;
   $("textInput").hidden = true;
   $("sendBtn").hidden = true;
-  $("shareBox").hidden = false;
-  $("sharePrompt").textContent = "Optional: share your screen when the assistant asks. One screenshot is saved for HR. The assistant can see the shared screen. No camera.";
   const LK = window.LivekitClient;
   if (!LK) {
     addMsg("system", "The call library did not load. Check the network and try again.");
@@ -277,7 +185,6 @@ async function startMazed() {
     }
   });
   room.on(LK.RoomEvent.Disconnected, () => { if (!ended) finish(); });
-  room.on(LK.RoomEvent.DataReceived, onRoomData);
   room.registerTextStreamHandler("lk.transcription", onTranscription);
   try {
     await room.connect(creds.url, creds.token);
@@ -309,7 +216,7 @@ async function init() {
     $("company").textContent = info.company;
     $("title").textContent = info.job_title;
     if (provider === "mazed") {
-      $("hello").textContent = `Hello ${info.candidate_first_name}! This call takes about 5 minutes and is in English. The assistant uses your microphone. Sharing your screen is optional.`;
+      $("hello").textContent = `Hello ${info.candidate_first_name}! This call takes about 5 minutes and is in English. It is audio only. The assistant uses your microphone.`;
     } else {
       $("hello").textContent = `Hello ${info.candidate_first_name}! This call takes about 5 minutes. You can speak (Chrome or Edge) or type your answers.`;
     }
@@ -332,13 +239,6 @@ $("micBtn").onclick = () => (listening ? recognition.stop() : listen());
 $("sendBtn").onclick = () => { const t = $("textInput").value.trim(); $("textInput").value = ""; if (recognition && listening) recognition.abort(); sendAnswer(t); };
 $("textInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sendBtn").click(); });
 $("textInput").addEventListener("focus", () => { autoListen = false; if (recognition && listening) recognition.abort(); });
-$("shareBtn").onclick = () => { if (provider === "mazed") shareScreenMazed(); else shareScreen(); };
-$("skipShareBtn").onclick = () => {
-  if (provider !== "mazed") send({ type: "screen_share_declined", question_id: pendingShare });
-  pendingShare = null;
-  $("shareBox").hidden = true;
-  if (provider !== "mazed") listen();
-};
 $("hangupBtn").onclick = () => {
   if (provider === "mazed") {
     if (room) room.disconnect();

@@ -19,8 +19,8 @@ Step 2, questions (Q1, Q2, ...): at most 6 questions, total max_seconds <= 240.
   "private reasons" as a full answer (follow_up_if must not dig into private life).
 - For inconsistencies: neutral ("Your summary mentions 4 years, the dates show about 3. Could you clarify?").
 - follow_up_if / follow_up: one optional follow-up if the answer is too general.
-- show_request: for AT MOST ONE question about a concrete work result (e.g. a Python script, a report, a campaign),
-  invite the candidate to optionally share their screen and show it. Phrase it as optional. Otherwise null.
+- The call is audio only. Never ask the candidate to show anything: no screen, no camera, no document, no work product.
+  Ask them to describe it in words.
 - Confirmed requirements need no question.
 - STRICTLY job-related. NEVER ask about age, family, partner, children, pregnancy, religion, health, disability,
   ethnicity, nationality, origin, political views or sexual orientation, not even indirectly.

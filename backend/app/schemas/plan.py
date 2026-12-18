@@ -14,11 +14,6 @@ class RequirementCoverage(BaseModel):
     note: str = Field(description="Neutral, factual note on what is unclear or missing")
 
 
-class ShowRequest(BaseModel):
-    prompt: str = Field(description="What the agent asks the candidate to show on screen")
-    what_to_show: Literal["screen", "document"]
-
-
 class Question(BaseModel):
     id: str = Field(description="Q1, Q2, ...")
     requirement_id: str | None
@@ -29,9 +24,6 @@ class Question(BaseModel):
     follow_up: str | None
     max_seconds: int
     language: Literal["en", "de"]
-    show_request: ShowRequest | None = Field(
-        description="Only for at most one question: ask the candidate to share their screen to show a concrete work result"
-    )
 
 
 class LanguageCheck(BaseModel):

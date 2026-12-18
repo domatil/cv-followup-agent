@@ -9,9 +9,8 @@ TODO (P2): implement once api.x.ai is reachable. Plan:
   4. response.audio.delta -> binary to browser; transcripts -> engine.add_turn(...)
   5. response.function_call_arguments.done -> engine.handle_tool(...) -> conversation.item.create
      (function_call_output) + response.create; flush engine.outbox to the browser
-  6. screen_snapshot from browser -> engine.store_snapshot/describe_snapshot -> save_visual_evidence,
-     then conversation.item.create with a "[SCREEN] ..." text item
-  7. on end_interview or hangup -> engine.finish()
+  6. on end_interview or hangup -> engine.finish()
+The call is audio only. Do not ask the candidate to show anything, and do not accept video.
 """
 from fastapi import WebSocket
 

@@ -252,29 +252,6 @@ def build_call_tools(engine: CallEngine, *, on_end: Callable[[str], None] | None
         return engine.handle_tool("switch_language", {"lang": lang})
 
     @function_tool
-    async def request_screen_share(question_id: str) -> dict:
-        """Ask the candidate to share their screen for a show-and-tell question.
-
-        Args:
-            question_id: The plan question that asks them to show work.
-        """
-        return engine.handle_tool("request_screen_share", {"question_id": question_id})
-
-    @function_tool
-    async def save_visual_evidence(question_id: str, description: str, visible_items: list[str] | None = None) -> dict:
-        """Save a neutral description of the shared screen. Work content only, never people or faces.
-
-        Args:
-            question_id: The show-and-tell question id.
-            description: What work content is visible.
-            visible_items: Names of visible work items, such as a spreadsheet or a dashboard.
-        """
-        return engine.handle_tool(
-            "save_visual_evidence",
-            {"question_id": question_id, "description": description, "visible_items": visible_items or []},
-        )
-
-    @function_tool
     async def end_interview(reason: EndReason) -> dict:
         """End the call.
 
@@ -292,14 +269,12 @@ def build_call_tools(engine: CallEngine, *, on_end: Callable[[str], None] | None
         note_cv_difference,
         save_logistics,
         switch_language,
-        request_screen_share,
-        save_visual_evidence,
         end_interview,
     ]
 
 
 async def publish_browser_events(room: Any, engine: CallEngine) -> None:
-    """Forward screen-share requests to the call page over the room data channel."""
+    """Forward call control events, such as a language switch, to the call page."""
     while True:
         try:
             payload = await asyncio.wait_for(engine.outbox.get(), timeout=0.5)
@@ -343,6 +318,7 @@ def _last_text(engine: CallEngine, speaker: str) -> str | None:
 def _realtime_model(engine: CallEngine, settings: Settings):
     from livekit.plugins import mazed
 
+    # Audio only. This model is not given video.
     return mazed.realtime.RealtimeModel(
         voice="sophie",
         keyterms=percept_keyterms(engine),
@@ -358,6 +334,7 @@ def _realtime_model(engine: CallEngine, settings: Settings):
 async def run_call(ctx: Any) -> None:
     """Join the room, run Percept-1, and persist the call when it ends."""
     from livekit.agents import Agent, AgentSession
+    from livekit.agents.voice.room_io import RoomOptions
 
     settings = get_settings()
     missing = settings.missing_livekit_keys()
@@ -417,6 +394,7 @@ async def run_call(ctx: Any) -> None:
                 tools=build_call_tools(engine, on_end=_shutdown),
             ),
             room=ctx.room,
+            room_options=RoomOptions(audio_input=True, video_input=False),
         )
         await session.generate_reply(instructions=GREETING)
     except Exception:

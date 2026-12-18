@@ -230,9 +230,9 @@ def call_ended(session: Session, call: Call, transcript: list[TranscriptTurn], r
 # ---------- profile ----------
 
 @tracing.observe(name="profile_building")
-def _build(job, cv, plan, answers, visual, transcript, call_date, language_checked=True):
+def _build(job, cv, plan, answers, transcript, call_date, language_checked=True):
     profile, report = profile_builder.build_profile(
-        job, cv, plan, answers, visual, transcript, call_date, language_checked=language_checked)
+        job, cv, plan, answers, transcript, call_date, language_checked=language_checked)
     return profile, report, tracing.current_trace_url()
 
 
@@ -242,24 +242,16 @@ def build_profile_for_call(session: Session, call_id: int) -> EnrichedProfileRow
     job = session.get(Job, cand.job_id)
     plan = session.get(InterviewPlanRow, call.plan_id)
     rows = session.exec(select(Answer).where(Answer.call_id == call_id)).all()
-    # Pass answer, cv_difference and logistics rows. Visual evidence stays separate.
     answers = [{"question_id": a.question_id, "summary": a.summary, "quote": a.quote, "language": a.language,
                 "kind": a.kind, "extra_json": a.extra_json}
-               for a in rows if a.kind != "visual_evidence"]
-    visual = [{"question_id": a.question_id, "description": a.summary, "snapshot_url": a.snapshot_url}
-              for a in rows if a.kind == "visual_evidence"]
+               for a in rows]
     transcript = [TranscriptTurn(**t) for t in (call.transcript_json or [])]
     with tracing.trace_attributes(session_id=f"candidate-{cand.id}", trace_name="profile_building",
                                   tags=["profile"], metadata={"call_id": call_id}):
         profile, report, url = _build(JobParsed.model_validate(job.parsed_json), CVProfile.model_validate(cand.cv_json),
-                                      InterviewPlan.model_validate(plan.plan_json), answers, visual, transcript,
+                                      InterviewPlan.model_validate(plan.plan_json), answers, transcript,
                                       (call.ended_at or datetime.now(timezone.utc)).date(),
                                       language_checked=call.provider != "mazed")
-    # Keep a snapshot url stored on the visual-evidence row.
-    snap = {v["question_id"]: v["snapshot_url"] for v in visual if v["snapshot_url"]}
-    for r in profile.requirements:
-        for ve in r.visual_evidence:
-            ve.snapshot_url = ve.snapshot_url or snap.get(ve.question_id)
     row = EnrichedProfileRow(candidate_id=cand.id, call_id=call_id, profile_json=profile.model_dump(),
                              guardrail_report=report, langfuse_trace_url=url)
     _touch(cand, Status.PROFILE_READY)

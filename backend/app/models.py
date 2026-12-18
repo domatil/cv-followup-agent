@@ -70,11 +70,10 @@ class Answer(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     call_id: int = Field(foreign_key="calls.id", index=True)
     question_id: str
-    kind: str = "answer"  # answer | visual_evidence | cv_difference | logistics
+    kind: str = "answer"  # answer | cv_difference | logistics
     summary: str = ""
     quote: str | None = None
     language: str | None = None
-    snapshot_url: str | None = None
     extra_json: dict | None = Field(default=None, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=now)
 

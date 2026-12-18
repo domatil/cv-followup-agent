@@ -23,5 +23,3 @@ button.danger { color:var(--danger); }
 .controls input { flex:1; font:inherit; padding:9px 12px; border-radius:8px; border:1px solid var(--line); }
 #micBtn.listening { background:#ffebee; border-color:#ef9a9a; }
 .interim { color:var(--muted); font-size:14px; min-height:22px; margin-top:6px; }
-.share video { width:100%; margin-top:10px; border-radius:8px; border:1px solid var(--line); }
-.row { display:flex; gap:8px; }

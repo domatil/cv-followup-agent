@@ -6,8 +6,6 @@ CallEngine (session.py), which owns the plan, the tools, the transcript and pers
 Browser -> server messages (JSON):
   {"type": "start"}
   {"type": "candidate_text", "text": "...", "lang": "en"}      # typed or browser speech-to-text
-  {"type": "screen_snapshot", "question_id": "Q3", "image": "data:image/jpeg;base64,..."}
-  {"type": "screen_share_declined", "question_id": "Q3"}
   {"type": "hangup"}
   binary frames: raw audio (audio providers only, PCM16 24kHz mono)
 
@@ -15,10 +13,11 @@ Server -> browser messages (JSON):
   {"type": "agent_text", "text": "...", "lang": "en"}          # browser may speak it (speechSynthesis)
   {"type": "candidate_transcript", "text": "..."}              # audio providers: what the candidate said
   {"type": "switch_language", "lang": "de"}
-  {"type": "request_screen_share", "question_id": "Q3", "prompt": "..."}
   {"type": "ended", "reason": "completed"}
   {"type": "error", "message": "..."}
   binary frames: agent audio (audio providers only)
+
+The call is audio only. There is no screen share and no camera.
 """
 from typing import Protocol
 

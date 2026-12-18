@@ -13,11 +13,10 @@
     {"id": "Q1", "requirement_id": "R6", "source": "requirement", "source_ref": null,
      "question": "You wrote SQL queries in Metabase on late deliveries. What did one of those queries do?",
      "follow_up_if": "The answer stays general", "follow_up": "Did you join several tables or use grouping?",
-     "max_seconds": 45, "language": "en",
-     "show_request": {"prompt": "If you like, you can share your screen and show me a query or dashboard without customer data. This is completely optional.", "what_to_show": "screen"}},
+     "max_seconds": 45, "language": "en"},
     {"id": "Q2", "requirement_id": "R3", "source": "requirement", "source_ref": null,
      "question": "Sie haben bei Radlbote einen neuen Retourenprozess eingeführt. Wie sind Sie dabei vorgegangen?",
-     "follow_up_if": null, "follow_up": null, "max_seconds": 45, "language": "de", "show_request": null}
+     "follow_up_if": null, "follow_up": null, "max_seconds": 45, "language": "de"}
   ],
   "language_check": {"language": "de", "requirement_id": "R1", "switch_before_question_id": "Q2",
                      "transition_line": "Lassen Sie uns für eine Frage kurz auf Deutsch weitermachen."},

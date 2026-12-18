@@ -14,8 +14,8 @@ def opening_line(company: str) -> str:
             "it will take about 5 minutes.")
 
 
-CONSENT = ("This call is recorded and transcribed for our HR team. If you choose to share your screen, we save a "
-           "screenshot of it. I don't make any decisions, people in our HR team do. Is that okay for you?")
+CONSENT = ("This call is recorded and transcribed for our HR team. It is audio only. "
+           "I don't make any decisions, people in our HR team do. Is that okay for you?")
 
 CLOSING = ("Thank you, that was everything. Our HR team will look at your CV together with this conversation and get "
            "back to you. Have a nice day!")

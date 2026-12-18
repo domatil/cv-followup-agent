@@ -37,7 +37,6 @@ def test_mock_pipeline_from_pdf():
         assert fixtures.slugify(cv.candidate.full_name) == slug
         plan = planner.plan_interview(job, cv, "Praterwerk GmbH")
         assert plan.questions and plan.removed_by_guardrail == []
-        assert sum(q.show_request is not None for q in plan.questions) <= 1
         assert sum(q.max_seconds for q in plan.questions) <= 300
 
 
@@ -99,14 +98,13 @@ def _sofia_inputs():
         lang = getattr(question, "language", "en")
         answers.append({"question_id": question.id, "summary": turn.text, "quote": turn.text,
                         "language": lang, "kind": "answer"})
-    visual = [{"question_id": "Q3", "description": "Screen shared.", "snapshot_url": "/snapshots/demo.jpg"}]
-    return job, cv, plan, answers, visual, turns
+    return job, cv, plan, answers, turns
 
 
 def test_profile_rules_sofia():
-    job, cv, plan, answers, visual, turns = _sofia_inputs()
+    job, cv, plan, answers, turns = _sofia_inputs()
     profile, report = profile_builder.build_profile(
-        job, cv, plan, answers, visual, turns, date(2026, 12, 18))
+        job, cv, plan, answers, turns, date(2026, 12, 18))
     by_id = {r.requirement_id: r for r in profile.requirements}
     assert by_id["R6"].status == "clarified"
     assert by_id["R3"].status == "differs_from_cv"
@@ -118,7 +116,6 @@ def test_profile_rules_sofia():
     assert profile.logistics.languages_used_in_call == ["en", "de"]
     segment = profile.logistics.language_segment
     assert segment and segment.language == "de" and segment.took_place and segment.questions_answered == 2
-    assert by_id["R6"].visual_evidence and by_id["R6"].visual_evidence[0].question_id == "Q3"
     assert "R1 was not discussed." in profile.open_points
     assert not any(p.startswith("R5") for p in profile.open_points)
     assert report["dropped_quotes"] == []
@@ -126,7 +123,7 @@ def test_profile_rules_sofia():
 
 
 def test_cv_difference_row_replaces_fallback():
-    job, cv, plan, answers, visual, turns = _sofia_inputs()
+    job, cv, plan, answers, turns = _sofia_inputs()
     quote = "Honestly it's a bit more than three years at Donaustadt."
     args = NoteCvDifferenceArgs(
         requirement_id="R3",
@@ -143,7 +140,7 @@ def test_cv_difference_row_replaces_fallback():
         "extra_json": args.model_dump(),
     })
     profile, report = profile_builder.build_profile(
-        job, cv, plan, answers, visual, turns, date(2026, 12, 18))
+        job, cv, plan, answers, turns, date(2026, 12, 18))
     assert [d.topic for d in profile.differences_from_cv] == ["Social media years"]
     assert profile.differences_from_cv[0].cv_says == "Profile states 4 years."
     assert next(r for r in profile.requirements if r.requirement_id == "R3").status == "differs_from_cv"
@@ -151,7 +148,7 @@ def test_cv_difference_row_replaces_fallback():
 
 
 def test_logistics_row_overrides_parsed_date():
-    job, cv, plan, answers, visual, turns = _sofia_inputs()
+    job, cv, plan, answers, turns = _sofia_inputs()
     args = SaveLogisticsArgs(
         earliest_start_text="sofort",
         earliest_start_date=None,
@@ -165,7 +162,7 @@ def test_logistics_row_overrides_parsed_date():
         "extra_json": args.model_dump(),
     })
     profile, _ = profile_builder.build_profile(
-        job, cv, plan, answers, visual, turns, date(2026, 12, 18))
+        job, cv, plan, answers, turns, date(2026, 12, 18))
     assert profile.logistics.earliest_start_text == "sofort"
     assert profile.logistics.earliest_start_date == "2026-12-18"
     assert profile.logistics.hours_per_week == 30
@@ -215,7 +212,8 @@ def test_handle_tool_cv_difference_and_logistics():
     prompt = engine.system_prompt()
     assert "note_cv_difference" in prompt
     assert "save_logistics" in prompt
-    assert "save_visual_evidence" in prompt and "people or faces" in prompt
+    assert "Never ask the candidate to show anything" in prompt
+    assert "audio only" in prompt
     diff_args = {
         "requirement_id": "R3",
         "topic": "Social media years",
@@ -246,7 +244,7 @@ def test_handle_tool_cv_difference_and_logistics():
     assert by_kind["logistics"].summary == logistics_args["earliest_start_text"]
     assert by_kind["logistics"].extra_json == SaveLogisticsArgs(**logistics_args).model_dump()
 
-    job, cv, interview, answers, visual, turns = _sofia_inputs()
+    job, cv, interview, answers, turns = _sofia_inputs()
     for row in stored:
         answers.append({
             "question_id": row.question_id,
@@ -257,7 +255,7 @@ def test_handle_tool_cv_difference_and_logistics():
             "extra_json": row.extra_json,
         })
     profile = profile_builder.build_profile_rules(
-        job, cv, interview, answers, visual, turns, date(2026, 12, 18))
+        job, cv, interview, answers, turns, date(2026, 12, 18))
     assert [item.topic for item in profile.differences_from_cv] == ["Social media years"]
     assert profile.differences_from_cv[0].cv_says == "Profile states 4 years."
     assert profile.differences_from_cv[0].candidate_said == "A bit more than three years at Donaustadt."

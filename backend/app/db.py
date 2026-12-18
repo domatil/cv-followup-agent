@@ -6,7 +6,6 @@ from .config import ROOT, get_settings
 
 (ROOT / "data").mkdir(exist_ok=True)
 (ROOT / "data" / "uploads").mkdir(exist_ok=True)
-(ROOT / "data" / "snapshots").mkdir(exist_ok=True)
 
 engine = create_engine(get_settings().database_url, connect_args={"check_same_thread": False})
 

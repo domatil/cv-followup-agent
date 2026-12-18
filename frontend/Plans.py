@@ -100,8 +100,6 @@ with right:
                 ref = q.get("requirement_id") or q.get("source_ref") or ""
                 why = f"{q['source'].replace('_', ' ')} {ref}".strip()
                 st.markdown(f"**{q['id']}** {q['question']}  \n:gray[{why} · max {q['max_seconds']}s]")
-                if q.get("show_request"):
-                    st.markdown(f"🖥️ :blue[Show-and-tell (optional): {q['show_request']['prompt']}]")
             for lq in plan["logistics_questions"]:
                 st.markdown(f"**{lq['id']}** {lq['question']}  \n:gray[logistics · {lq['topic']}]")
             if plan.get("removed_by_guardrail"):

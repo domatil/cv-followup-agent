@@ -26,16 +26,6 @@ class SwitchLanguageArgs(BaseModel):
     lang: Literal["en", "de"]
 
 
-class RequestScreenShareArgs(BaseModel):
-    question_id: str
-
-
-class SaveVisualEvidenceArgs(BaseModel):
-    question_id: str
-    description: str
-    visible_items: list[str] = []
-
-
 class NoteCvDifferenceArgs(BaseModel):
     requirement_id: str | None = None
     topic: str
@@ -83,16 +73,6 @@ VOICE_TOOLS: list[dict] = [
         SaveAnswerArgs,
     ),
     _fn("switch_language", "Switch the conversation language.", SwitchLanguageArgs),
-    _fn(
-        "request_screen_share",
-        "Ask the browser to show the screen share button for a show-and-tell question.",
-        RequestScreenShareArgs,
-    ),
-    _fn(
-        "save_visual_evidence",
-        "Save a neutral description of what is visible on the shared screen (content only, never people or faces).",
-        SaveVisualEvidenceArgs,
-    ),
     _fn(
         "note_cv_difference",
         "Record a factual difference between the CV and what the candidate said. "

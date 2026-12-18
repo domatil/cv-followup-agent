@@ -1,31 +1,25 @@
 """CallEngine: provider-independent state of one call.
 
 Owns the plan, the system prompt for LLM voice agents, the tool handlers (save_answer,
-note_cv_difference, save_logistics, switch_language, request_screen_share,
-save_visual_evidence, end_interview), the transcript, persistence and the hand-off to the
-profile builder.
+note_cv_difference, save_logistics, switch_language, end_interview), the transcript,
+persistence and the hand-off to the profile builder. The call is audio only.
 """
 import asyncio
-import base64
 import json
 import logging
-import re
 import threading
-from pathlib import Path
 
 from sqlmodel import Session
 
 from ..agents import tracing
-from ..config import ROOT
 from ..db import engine as db_engine
 from ..models import Answer, Call, Candidate, InterviewPlanRow, Job
 from ..schemas.plan import InterviewPlan
-from ..schemas.voice import (EndInterviewArgs, NoteCvDifferenceArgs, RequestScreenShareArgs, SaveAnswerArgs,
-                             SaveLogisticsArgs, SaveVisualEvidenceArgs, SwitchLanguageArgs, TranscriptTurn)
+from ..schemas.voice import (EndInterviewArgs, NoteCvDifferenceArgs, SaveAnswerArgs, SaveLogisticsArgs,
+                             SwitchLanguageArgs, TranscriptTurn)
 from ..services import pipeline
 
 log = logging.getLogger(__name__)
-SNAPSHOTS = ROOT / "data" / "snapshots"
 
 SYSTEM_PROMPT = """You are a friendly, neutral AI assistant calling a job candidate on behalf of {company}.
 Your only task is to clarify facts from the candidate's CV using the interview plan below. You do not decide anything
@@ -42,16 +36,13 @@ How to run the call:
    with no judgement. Then say a short neutral acknowledgement ("Thank you.") and move on.
    Never praise or criticise answers ("great", "perfect", "unfortunately") and never give feedback.
 {language_rules}
-5. Show-and-tell: for a question with show_request, call request_screen_share(question_id) and read the show prompt.
-   It is optional for the candidate. When the candidate shares the screen, call save_visual_evidence and describe
-   only the work content. Never describe people or faces. You may mention briefly and neutrally what you see,
-   then continue. If they decline, just continue.
-6. Then ask the logistics questions. After the start date and hours answers, call save_logistics with
+5. Then ask the logistics questions. After the start date and hours answers, call save_logistics with
    earliest_start_text, earliest_start_date (YYYY-MM-DD when a calendar date was stated), hours_per_week and
    work_format_note. Then say the closing line "{closing}" and call end_interview("completed").
-7. Keep the whole call under about 5 minutes. If time runs out, skip to logistics.
+6. Keep the whole call under about 5 minutes. If time runs out, skip to logistics.
 
 Strict rules:
+- Never ask the candidate to show anything. The call is audio only.
 - Never ask about or record age, family, partner, children, pregnancy, religion, health, disability, ethnicity,
   nationality, origin, political views or sexual orientation. If the candidate mentions such things, do not follow up
   and do not save them.
@@ -96,7 +87,6 @@ class CallEngine:
         self.lang = "en"
         self.ended = False
         self.end_reason: str | None = None
-        self.pending_show: str | None = None  # question id waiting for a screen share
         self.outbox: asyncio.Queue[dict] = asyncio.Queue()  # control events for the browser
         self.trace_id = tracing.new_trace_id(seed=f"call-{call_id}")
         self.session_id = f"candidate-{self.candidate_id}"
@@ -107,8 +97,8 @@ class CallEngine:
     def questions_in_order(self) -> list[dict]:
         """Plan questions + logistics as one ordered list (used by scripted mode)."""
         items = [q.model_dump() for q in self.plan.questions]
-        items += [{"id": lq.id, "question": lq.question, "language": "en", "show_request": None,
-                   "requirement_id": None} for lq in self.plan.logistics_questions]
+        items += [{"id": lq.id, "question": lq.question, "language": "en", "requirement_id": None}
+                  for lq in self.plan.logistics_questions]
         return items
 
     def system_prompt(self, *, english_only: bool = False) -> str:
@@ -194,21 +184,6 @@ class CallEngine:
             self.lang = a.lang
             self.outbox.put_nowait({"type": "switch_language", "lang": a.lang})
             return {"ok": True, "lang": a.lang}
-        if name == "request_screen_share":
-            a = RequestScreenShareArgs(**args)
-            self.pending_show = a.question_id
-            q = next((q for q in self.plan.questions if q.id == a.question_id), None)
-            prompt = q.show_request.prompt if q and q.show_request else ""
-            self.outbox.put_nowait({"type": "request_screen_share", "question_id": a.question_id, "prompt": prompt})
-            return {"ok": True}
-        if name == "save_visual_evidence":
-            a = SaveVisualEvidenceArgs(**args)
-            snap = f"/snapshots/call{self.call_id}_{a.question_id}.jpg"
-            exists = (SNAPSHOTS / Path(snap).name).exists()
-            self._save(Answer(call_id=self.call_id, question_id=a.question_id, kind="visual_evidence",
-                              summary=a.description, snapshot_url=snap if exists else None,
-                              extra_json={"visible_items": a.visible_items}))
-            return {"ok": True}
         if name == "end_interview":
             a = EndInterviewArgs(**args)
             self.ended = True
@@ -220,26 +195,6 @@ class CallEngine:
         with Session(db_engine) as s:
             s.add(row)
             s.commit()
-
-    # ---------- vision ----------
-
-    def store_snapshot(self, question_id: str, data_url: str) -> str:
-        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", question_id):
-            raise ValueError("invalid question_id")
-        b64 = data_url.split(",", 1)[-1]
-        SNAPSHOTS.mkdir(parents=True, exist_ok=True)
-        path = SNAPSHOTS / f"call{self.call_id}_{question_id}.jpg"
-        path.write_bytes(base64.b64decode(b64))
-        return f"/snapshots/{path.name}"
-
-    def describe_snapshot(self, question_id: str, data_url: str) -> str:
-        """Record that a screen was shared.
-
-        Percept-1 describes the screen itself during the call. This method does not
-        call an LLM and does not inspect the image.
-        """
-        _ = (question_id, data_url)
-        return "Screen shared. No automatic description in the browser fallback."
 
     # ---------- lifecycle ----------
 

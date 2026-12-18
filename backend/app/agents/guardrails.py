@@ -48,7 +48,7 @@ def filter_plan(plan: InterviewPlan) -> InterviewPlan:
     """Remove questions (and follow-ups) touching protected topics. Logs every removal."""
     kept, removed = [], list(plan.removed_by_guardrail)
     for q in plan.questions:
-        text = " ".join(filter(None, [q.question, q.follow_up, q.show_request.prompt if q.show_request else None]))
+        text = " ".join(filter(None, [q.question, q.follow_up]))
         hits = protected_topic_hits(text)
         if hits:
             removed.append({"id": q.id, "question": q.question, "matched": hits})
@@ -65,14 +65,6 @@ def filter_plan(plan: InterviewPlan) -> InterviewPlan:
                               level="WARNING")
         else:
             logistics_kept.append(lq)
-
-    # only one show-and-tell question per call
-    seen_show = False
-    for q in kept:
-        if q.show_request:
-            if seen_show:
-                q.show_request = None
-            seen_show = True
 
     plan.questions = kept
     plan.logistics_questions = logistics_kept

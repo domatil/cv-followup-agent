@@ -28,7 +28,6 @@ from backend.app.voice.livekit_agent import (
 )
 from backend.app.voice.session import CallEngine
 from seed.seed import main as seed
-from tests.test_e2e import PIXEL
 
 FAKE_SECRET = "test-secret-test-secret-test-secret"
 
@@ -71,7 +70,6 @@ def _minimal_call() -> int:
             "follow_up": None,
             "max_seconds": 25,
             "language": "de",
-            "show_request": None,
         }],
         "language_check": {
             "language": "de",
@@ -127,7 +125,7 @@ def test_english_prompt_keyterms_and_tools():
 
     async def _call():
         tools = {tool.id: tool for tool in build_call_tools(engine, on_end=ended.append)}
-        assert {"save_answer", "note_cv_difference", "save_logistics", "save_visual_evidence", "end_interview"} <= set(tools)
+        assert {"save_answer", "note_cv_difference", "save_logistics", "switch_language", "end_interview"} <= set(tools)
         assert await tools["note_cv_difference"](
             topic="CRM",
             cv_says="The CV names HubSpot.",
@@ -190,7 +188,7 @@ def test_transcript_events_and_participant_leave():
     assert finish_reason_for_close(fresh, "task_completed") == "completed"
 
 
-def test_token_dispatch_and_snapshot_without_network(monkeypatch):
+def test_token_dispatch_without_network(monkeypatch):
     monkeypatch.setenv("MAZED_API_KEY", "mzd_test_key_not_real")
     monkeypatch.setenv("LIVEKIT_URL", "wss://example.livekit.cloud")
     monkeypatch.setenv("LIVEKIT_API_KEY", "test-key")
@@ -217,8 +215,7 @@ def test_token_dispatch_and_snapshot_without_network(monkeypatch):
             assert "livekit-client@2.16.1" in page
             script = (ROOT / "backend" / "app" / "static" / "call" / "call.js").read_text()
             assert 'provider === "mazed"' in script
-            assert "setScreenShareEnabled(true)" in script
-            assert "/snapshot" in script
+            assert "setMicrophoneEnabled(true)" in script
             assert "registerTextStreamHandler" in script
 
             issued = client.get(f"/call/{token}/livekit")
@@ -228,7 +225,7 @@ def test_token_dispatch_and_snapshot_without_network(monkeypatch):
             claims = jwt.decode(body["token"], FAKE_SECRET, algorithms=["HS256"])
             assert claims["sub"] == identity
             assert claims["video"]["room"] == token
-            assert claims["video"]["canPublishSources"] == ["microphone", "screen_share", "screen_share_audio"]
+            assert claims["video"]["canPublishSources"] == ["microphone"]
             assert claims["roomConfig"]["agents"] == [{"agentName": AGENT_NAME}]
             assert call_id_for_room(token) == call_id
 
@@ -237,14 +234,6 @@ def test_token_dispatch_and_snapshot_without_network(monkeypatch):
             )
             direct_claims = jwt.decode(direct, FAKE_SECRET, algorithms=["HS256"])
             assert direct_claims["roomConfig"]["agents"][0]["agentName"] == "cv-followup"
-
-            shot = client.post(f"/call/{token}/snapshot", json={"image": PIXEL})
-            assert shot.status_code == 200
-            saved = shot.json()
-            assert saved["question_id"] == "Q3"
-            assert (ROOT / "data" / "snapshots" / f"call{call_id}_Q3.jpg").is_file()
-            bad = client.post(f"/call/{token}/snapshot", json={"image": PIXEL, "question_id": "../x"})
-            assert bad.status_code == 400
 
             with client.websocket_connect(f"/ws/call/{token}") as ws:
                 msg = ws.receive_json()
@@ -264,11 +253,6 @@ def test_token_dispatch_and_snapshot_without_network(monkeypatch):
             async def _tools():
                 tools = {tool.id: tool for tool in build_call_tools(engine)}
                 await tools["save_answer"](question_id="Q3", summary=quote, quote=quote, language="en")
-                await tools["save_visual_evidence"](
-                    question_id="Q3",
-                    description="A spreadsheet of weekly occupancy.",
-                    visible_items=["Excel sheet"],
-                )
                 await tools["note_cv_difference"](
                     topic="Excel report",
                     cv_says="Weekly occupancy report in Excel.",
@@ -296,8 +280,7 @@ def test_token_dispatch_and_snapshot_without_network(monkeypatch):
             assert detail["candidate"]["status"] == "PROFILE_READY"
             assert detail["calls"][0]["transcript_json"][0]["speaker"] == "agent"
             assert any(t["speaker"] == "candidate" and t["lang"] == "en" for t in detail["calls"][0]["transcript_json"])
-            visual = [a for a in detail["answers"] if a["kind"] == "visual_evidence"]
-            assert visual and visual[0]["snapshot_url"]
+            assert any(a["kind"] == "answer" for a in detail["answers"])
             assert any(a["kind"] == "cv_difference" for a in detail["answers"])
             assert any(a["kind"] == "logistics" for a in detail["answers"])
             assert "Language not checked in the call" in detail["profile"]["open_points"]

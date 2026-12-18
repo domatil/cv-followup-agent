@@ -23,7 +23,6 @@ app.include_router(admin_router)
 app.include_router(livekit_router)
 STATIC = ROOT / "backend" / "app" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-app.mount("/snapshots", StaticFiles(directory=ROOT / "data" / "snapshots"), name="snapshots")
 
 
 @app.on_event("startup")

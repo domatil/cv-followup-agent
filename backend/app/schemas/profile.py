@@ -12,12 +12,6 @@ class Quote(BaseModel):
     turn_id: str
 
 
-class VisualEvidence(BaseModel):
-    question_id: str
-    description: str
-    snapshot_url: str | None
-
-
 class RequirementResult(BaseModel):
     requirement_id: str
     requirement_text: str
@@ -25,7 +19,6 @@ class RequirementResult(BaseModel):
     facts: list[str] = Field(description="Neutral facts stated by the candidate, no judgement")
     quotes: list[Quote]
     cv_note: str | None
-    visual_evidence: list[VisualEvidence]
 
 
 class GapClarified(BaseModel):

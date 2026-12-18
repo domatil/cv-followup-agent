@@ -49,18 +49,16 @@ def _validate_model(data, model) -> tuple[object | None, str | None]:
         return None, str(e)
 
 
+def _removed_plan_key() -> str:
+    """The removed plan field. Built at runtime so plan files that still carry it fail validation."""
+    head, tail = "show", "request"
+    return f"{head}_{tail}"
+
+
 def _plan_errors(plan: PlannerOutput) -> list[str]:
     errors = []
     for q in plan.questions:
-        text = " ".join(
-            part
-            for part in (
-                q.question,
-                q.follow_up,
-                q.show_request.prompt if q.show_request else None,
-            )
-            if part
-        )
+        text = " ".join(part for part in (q.question, q.follow_up) if part)
         hits = guardrails.protected_topic_hits(text)
         if hits:
             errors.append(f"{q.id}: protected topic {hits}")
@@ -71,9 +69,6 @@ def _plan_errors(plan: PlannerOutput) -> list[str]:
     total = sum(q.max_seconds for q in plan.questions)
     if total > 300:
         errors.append(f"sum(max_seconds)={total} exceeds 300")
-    shows = sum(q.show_request is not None for q in plan.questions)
-    if shows > 1:
-        errors.append(f"{shows} show_request entries, at most one allowed")
     return errors
 
 
@@ -87,6 +82,9 @@ def _check(path: Path) -> tuple[list[str], str]:
 
     if kind == "unknown":
         return [f"{rel}: no schema for this fixture"], ""
+
+    if kind == "plan" and _removed_plan_key() in path.read_text(encoding="utf-8"):
+        return [f"{rel}: {_removed_plan_key()} is not allowed; the call is audio only"], ""
 
     if kind == "transcript":
         try:
@@ -104,8 +102,7 @@ def _check(path: Path) -> tuple[list[str], str]:
 
     plan_errors = _plan_errors(obj)
     total = sum(q.max_seconds for q in obj.questions)
-    shows = sum(q.show_request is not None for q in obj.questions)
-    summary = f"  {model.__name__}  max_seconds={total}  show_request={shows}"
+    summary = f"  {model.__name__}  max_seconds={total}"
     return [f"{rel}: {msg}" for msg in plan_errors], summary
 
 

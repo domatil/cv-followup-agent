@@ -105,10 +105,6 @@ with right:
                     st.markdown(f"- {f}")
                 if r["quotes"]:
                     st.markdown("".join(quote_html(q) for q in r["quotes"]), unsafe_allow_html=True)
-                for ve in r.get("visual_evidence", []):
-                    st.markdown(f"🖥️ **Shown on screen:** {ve['description']}")
-                    if ve.get("snapshot_url"):
-                        st.image(f"{API}{ve['snapshot_url']}", width=420)
                 if r.get("cv_note"):
                     st.caption(f"CV: {r['cv_note']}")
         if profile["open_points"]:

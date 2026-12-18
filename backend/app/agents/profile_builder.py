@@ -20,7 +20,6 @@ from ..schemas.profile import (
     ProfileLogistics,
     Quote,
     RequirementResult,
-    VisualEvidence,
 )
 from ..schemas.voice import TranscriptTurn
 from . import guardrails
@@ -298,24 +297,6 @@ def _difference_from_row(row: dict, transcript: list[TranscriptTurn]) -> CVDiffe
     return CVDifference(topic=topic, cv_says=cv_says, candidate_said=said or "", quotes=quotes)
 
 
-def _visuals(answers: list[dict], visual_evidence: list[dict]) -> list[dict]:
-    items: list[dict] = []
-    seen: set[tuple] = set()
-    sources = list(visual_evidence or []) + [row for row in answers if _kind(row) == "visual_evidence"]
-    for src in sources:
-        item = {
-            "question_id": src.get("question_id") or "",
-            "description": src.get("description") or src.get("summary") or "",
-            "snapshot_url": src.get("snapshot_url"),
-        }
-        key = (item["question_id"], item["description"], item["snapshot_url"])
-        if key in seen:
-            continue
-        seen.add(key)
-        items.append(item)
-    return items
-
-
 def _answer_language(rows: list[dict], transcript: list[TranscriptTurn]) -> str | None:
     for row in rows:
         if row.get("language"):
@@ -491,7 +472,6 @@ def build_profile_rules(
     cv: CVProfile,
     plan: InterviewPlan,
     answers: list[dict],
-    visual_evidence: list[dict],
     transcript: list[TranscriptTurn],
     call_date: date | None = None,
     *,
@@ -507,7 +487,6 @@ def build_profile_rules(
         question_id = row.get("question_id")
         if question_id:
             by_q.setdefault(str(question_id), []).append(row)
-    questions_by_id = {q.id: q for q in plan.questions}
 
     results: list[RequirementResult] = []
     for req in job.requirements:
@@ -524,12 +503,6 @@ def build_profile_rules(
                 quote = _as_quote(row.get("quote"), transcript)
                 if quote:
                     quotes.append(quote)
-        visuals = []
-        for item in _visuals(rows, visual_evidence):
-            question = questions_by_id.get(item["question_id"])
-            if question and question.requirement_id == req.id:
-                visuals.append(VisualEvidence(question_id=item["question_id"], description=item["description"] or "",
-                                               snapshot_url=item["snapshot_url"]))
         results.append(RequirementResult(
             requirement_id=req.id,
             requirement_text=req.text,
@@ -537,7 +510,6 @@ def build_profile_rules(
             facts=facts,
             quotes=quotes,
             cv_note=_cv_note(plan, req.id),
-            visual_evidence=visuals,
         ))
 
     gaps: list[GapClarified] = []
@@ -603,14 +575,13 @@ def build_profile(
     cv: CVProfile,
     plan: InterviewPlan,
     answers: list[dict],
-    visual_evidence: list[dict],
     transcript: list[TranscriptTurn],
     call_date: date | None = None,
     *,
     language_checked: bool = True,
 ) -> tuple[EnrichedProfile, dict]:
     profile = build_profile_rules(
-        job, cv, plan, answers, visual_evidence, transcript, call_date, language_checked=language_checked)
+        job, cv, plan, answers, transcript, call_date, language_checked=language_checked)
     profile, dropped = guardrails.verify_quotes(profile, transcript)
     report = {"dropped_quotes": dropped, "evaluative_language": guardrails.evaluative_language(profile)}
     return profile, report
