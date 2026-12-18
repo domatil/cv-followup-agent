@@ -424,7 +424,8 @@ def _highlights(profile: dict | None, german: bool, differs: bool, cv: dict | No
     if german:
         notes.append("Teil des Anrufs auf Deutsch")
     if profile and profile.get("open_points"):
-        notes.append(f"{len(profile['open_points'])} offene Punkte")
+        count = len(profile["open_points"])
+        notes.append("1 offener Punkt" if count == 1 else f"{count} offene Punkte")
     return notes
 
 
@@ -499,6 +500,7 @@ def candidate_out(session: Session, cand: Candidate) -> dict:
         "highlights": _highlights(profile_row.profile_json if profile_row else None, german, differs, cand.cv_json),
         "cvAnalysis": cv_analysis(cand.cv_json),
         "callBlocker": _call_blocker_text(cand, plan_row),
+        "openPointsAckAt": iso(cand.open_points_ack_at),
         "planQuestions": plan_questions(plan),
         "requirementCoverage": requirement_coverage(plan),
         "preprocessingHint": hint,

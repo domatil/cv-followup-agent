@@ -254,6 +254,8 @@ export type Candidate = {
   cvAnalysis?: CvAnalysis | null;
   /** Why no call link can be created yet (no CV analysis or no questions), null when ready. */
   callBlocker?: string | null;
+  /** When HR acknowledged the open points (survives reloads). */
+  openPointsAckAt?: string | null;
   decision: Decision;
   decisionRecord?: DecisionRecord | null;
   decisionNote?: string;

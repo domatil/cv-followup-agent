@@ -311,3 +311,29 @@ def test_intake_pool_messages_and_filters_facts():
         )
         # Already decided, so the profile is no longer the ready state.
         assert missing.status_code == 409
+
+
+def test_acknowledged_open_points_allow_invite_without_extra_reason():
+    """UI flow: HR clicks 'Als gelesen bestätigen', then 'Einladen' without typing an override reason."""
+    with TestClient(app) as client:
+        seed(reset=True)
+        sofia = next(row for row in client.get("/terminal/candidates").json() if row["slug"] == "sofia_marin")
+        call = client.post(f"/terminal/candidates/{sofia['id']}/call", json={}).json()
+        with Session(engine) as session:
+            cand = session.get(Candidate, int(sofia["id"]))
+            cand.status = "PROFILE_READY"
+            session.add(EnrichedProfileRow(candidate_id=cand.id, call_id=int(call["callId"]),
+                                           profile_json=fixtures.load("profile", "sofia_marin")))
+            stored = session.get(Call, int(call["callId"]))
+            stored.status, stored.end_reason = "ENDED", "completed"
+            stored.transcript_json = fixtures.load("transcript", "sofia_marin")
+            session.add_all([cand, stored])
+            session.commit()
+        assert client.post(f"/terminal/candidates/{sofia['id']}/ack-open-points").status_code == 200
+        invited = client.post(f"/terminal/candidates/{sofia['id']}/decide",
+                              json={"decision": "invite", "reasonCodes": ["proceed_interview"],
+                                    "overrideOpenPoints": True})
+        assert invited.status_code == 200, invited.text
+        record = invited.json()["decisionRecord"]
+        assert invited.json()["status"] == "INVITED"
+        assert record["overrideReason"] == "Offene Punkte von HR gelesen und bestätigt"

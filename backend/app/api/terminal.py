@@ -316,6 +316,10 @@ def decide(candidate_id: str, body: DecideIn, s: Session = Depends(get_session))
         if req.get("kind") == "must" and req.get("status") == "not_discussed"
     ]
     needs_override = bool(open_points or must_open)
+    if needs_override and cand.open_points_ack_at and not (body.overrideReason or "").strip():
+        # HR read and acknowledged the open points; that acknowledgement is the recorded reason.
+        body.overrideOpenPoints = True
+        body.overrideReason = "Offene Punkte von HR gelesen und bestätigt"
     if body.decision in {"invite", "pool"} and needs_override and not body.overrideOpenPoints:
         return fail(409, "Offene Muss-Punkte. Override mit Begründung nötig, oder zuerst bestätigen.")
     if body.decision in {"invite", "pool"} and needs_override and not (body.overrideReason or "").strip():

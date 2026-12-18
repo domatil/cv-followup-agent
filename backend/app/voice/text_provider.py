@@ -98,5 +98,7 @@ class ScriptedInterviewer:
             e.handle_tool("switch_language", {"lang": q["language"]})
             if lc and q["id"] == lc.switch_before_question_id:
                 parts.append(lc.transition_line)
+            elif q.get("language", "en") == "en":
+                parts.append("Let's continue in English.")
         parts.append(q["question"])
         return " ".join(parts)

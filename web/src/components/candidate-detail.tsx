@@ -82,7 +82,8 @@ export function CandidateDetail({ id }: { id: string }) {
   const [reasonCodes, setReasonCodes] = useState<string[]>([]);
   const [overrideOpen, setOverrideOpen] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
-  const [openAck, setOpenAck] = useState(false);
+  const [openAckLocal, setOpenAck] = useState(false);
+  const openAck = openAckLocal || Boolean(candidate?.openPointsAckAt);
   const [confirmDecision, setConfirmDecision] = useState<
     "invite" | "reject" | "pool" | null
   >(null);
@@ -645,6 +646,16 @@ export function CandidateDetail({ id }: { id: string }) {
 
             {!candidate.profile ? <NoProfileNotice candidate={candidate} /> : null}
 
+            <details
+              key={candidate.profile ? "with-profile" : "no-profile"}
+              open={!candidate.profile}
+              className="group space-y-6 [&>summary]:list-none"
+            >
+              <summary className="cursor-pointer text-sm text-[var(--terminal-muted)] hover:text-[var(--ink)]">
+                {candidate.profile
+                  ? "Vor dem Anruf: Lebenslauf-Analyse, Abdeckung und Gesprächsplan anzeigen ▾"
+                  : "Vor dem Anruf: Lebenslauf-Analyse, Abdeckung und Gesprächsplan"}
+              </summary>
             {candidate.cvAnalysis ? <CvAnalysisSection analysis={candidate.cvAnalysis} /> : null}
 
             {candidate.requirementCoverage && candidate.requirementCoverage.length > 0 ? (
@@ -685,6 +696,7 @@ export function CandidateDetail({ id }: { id: string }) {
                 </ol>
               </section>
             ) : null}
+            </details>
 
             {candidate.profile &&
             (blockers.openPoints.length > 0 ||
@@ -887,7 +899,7 @@ export function CandidateDetail({ id }: { id: string }) {
               </section>
             ) : null}
 
-            {candidate.langfuseUrl || candidate.langfuseUrls ? (
+            {[candidate.langfuseUrl, ...Object.values(candidate.langfuseUrls ?? {})].some((u) => safeHttpUrl(u ?? undefined)) ? (
               <section className="space-y-2">
                 <h2 className="text-lg font-semibold">Langfuse</h2>
                 <ul className="space-y-1 text-sm">
@@ -1090,6 +1102,11 @@ export function CandidateDetail({ id }: { id: string }) {
                       Abbrechen
                     </Button>
                   </div>
+                  {error ? (
+                    <p role="alert" className="border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 text-[12px] text-[var(--ink)]">
+                      {error}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </section>
