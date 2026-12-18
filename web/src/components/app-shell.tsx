@@ -18,20 +18,11 @@ import { useDetailPanel } from "@/components/swiss/detail-panel-context";
 import { cn } from "@/lib/utils";
 
 const RAIL = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/", label: "Start", icon: LayoutDashboard },
   { href: "/pipeline", label: "Pipeline", icon: ClipboardList },
   { href: "/jobs", label: "Stellen", icon: Briefcase },
   { href: "/intake", label: "Eingang", icon: Inbox },
-  { href: "/pool", label: "Talentpool", icon: Users },
-] as const;
-
-const TABS = [
-  { href: "/", label: "Start" },
-  { href: "/pipeline", label: "Pipeline" },
-  { href: "/jobs", label: "Stellen" },
-  { href: "/intake", label: "Eingang" },
-  { href: "/pool", label: "Pool" },
-  { href: "/settings", label: "System" },
+  { href: "/pool", label: "Pool", icon: Users },
 ] as const;
 
 function isActive(pathname: string, href: string) {
@@ -129,14 +120,15 @@ function ShellInner({
                   )}
                 >
                   <Icon size={16} strokeWidth={1.25} absoluteStrokeWidth />
+                  <span className="icon-rail__label">{item.label}</span>
                 </Link>
               );
             })}
           </div>
           <Link
             href="/settings"
-            title="Einstellungen"
-            aria-label="Einstellungen"
+            title="System"
+            aria-label="System"
             aria-current={isActive(pathname, "/settings") ? "page" : undefined}
             className={cn(
               "icon-rail__link",
@@ -144,6 +136,7 @@ function ShellInner({
             )}
           >
             <Settings size={16} strokeWidth={1.25} absoluteStrokeWidth />
+            <span className="icon-rail__label">System</span>
           </Link>
         </nav>
 
@@ -152,23 +145,6 @@ function ShellInner({
             <Link href="/" className="top-header__logo">
               Terminal°
             </Link>
-            <nav className="top-header__tabs" aria-label="Bereiche">
-              {TABS.map((tab) => {
-                const active = isActive(pathname, tab.href);
-                return (
-                  <Link
-                    key={tab.href}
-                    href={tab.href}
-                    className={cn(
-                      "top-header__tab",
-                      active && "top-header__tab--active",
-                    )}
-                  >
-                    {tab.label}
-                  </Link>
-                );
-              })}
-            </nav>
             <div className="top-header__tools">
               <label className="hairline-box">
                 <Search size={12} strokeWidth={1.25} aria-hidden="true" />

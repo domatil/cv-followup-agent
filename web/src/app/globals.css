@@ -74,7 +74,7 @@
   --terminal-accent-soft: color-mix(in srgb, var(--blue) 8%, white);
   --terminal-sage: color-mix(in srgb, var(--blue) 6%, white);
 
-  --rail-width: 56px;
+  --rail-width: 148px;
   --header-height: 56px;
   --panel-width: 300px;
 
@@ -235,25 +235,33 @@
   background: var(--bg);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding-top: 12px;
-  padding-bottom: 12px;
-  gap: 40px;
+  align-items: stretch;
+  padding: 12px 8px;
+  gap: 8px;
 }
 .icon-rail__group {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 40px;
+  align-items: stretch;
+  gap: 4px;
   flex: 1;
 }
 .icon-rail__link {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding-inline: 12px;
+  font-size: 12px;
   color: var(--ink);
+  text-decoration: none;
   transition: background-color 120ms ease, color 120ms ease;
+}
+.icon-rail__link:hover:not(.icon-rail__link--active) {
+  background: var(--canvas);
+}
+.icon-rail__label {
+  white-space: nowrap;
 }
 .icon-rail__link--active {
   background: var(--blue);
