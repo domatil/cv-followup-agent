@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { fetchJobs, postIntake } from "@/lib/backend";
+import { fetchCandidate, fetchJobs, postIntake, uploadCv } from "@/lib/backend";
 import { upsertCandidate } from "@/lib/store";
 import type { JobPosting } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,8 @@ export function IntakeView() {
   const [cvFileName, setCvFileName] = useState("");
   const [incomplete, setIncomplete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [cvFile, setCvFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,6 +59,23 @@ export function IntakeView() {
     }
   }
 
+  async function onUpload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!cvFile || !jobId) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const uploaded = await uploadCv(jobId, cvFile);
+      const candidate = await fetchCandidate(String(uploaded.id));
+      upsertCandidate(candidate);
+      router.push(`/candidates/${candidate.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload fehlgeschlagen");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <AppShell>
       <div className="mx-auto max-w-xl space-y-6">
@@ -69,6 +88,26 @@ export function IntakeView() {
             anhand der E-Mail markiert.
           </p>
         </div>
+
+        <form onSubmit={onUpload} className="surface-panel space-y-3 p-4">
+          <h2 className="text-lg font-semibold">Lebenslauf (PDF)</h2>
+          <p className="text-sm text-[var(--terminal-muted)]">
+            PDF zur gewählten Stelle. Neue Fälle zeigen den Vorverarbeitungshinweis
+            und können neu geladen werden.
+          </p>
+          <label className="block space-y-1 text-sm">
+            <span>PDF</span>
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              className="block w-full text-sm"
+              onChange={(e) => setCvFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <Button type="submit" disabled={uploading || !cvFile || !jobId}>
+            {uploading ? "…" : "CV hochladen"}
+          </Button>
+        </form>
 
         <form onSubmit={onSubmit} className="surface-panel space-y-4 p-4">
           <label className="block space-y-1 text-sm">

@@ -101,11 +101,11 @@ function ShellInner({
   const [dateLabel, setDateLabel] = useState("––/––/–– – …");
   useEffect(() => {
     const today = new Date();
-    setDateLabel(
-      `${String(today.getDate()).padStart(2, "0")}/${String(
-        today.getMonth() + 1,
-      ).padStart(2, "0")}/${String(today.getFullYear()).slice(2)} – …`,
-    );
+    const label = `${String(today.getDate()).padStart(2, "0")}/${String(
+      today.getMonth() + 1,
+    ).padStart(2, "0")}/${String(today.getFullYear()).slice(2)} – …`;
+    const id = window.setTimeout(() => setDateLabel(label), 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   return (

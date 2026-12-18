@@ -5,27 +5,23 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { CandidateStatusPill } from "@/components/status-pill";
 import { buttonVariants } from "@/components/ui/button";
+import { fetchCandidates, fetchJob } from "@/lib/backend";
+import { safeHttpUrl } from "@/lib/safe-url";
 import type { Candidate, JobPosting } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type JobDetail = JobPosting & {
-  pipelineCount: number;
-  pipeline: Candidate[];
-};
-
 export function JobDetailView({ id }: { id: string }) {
-  const [job, setJob] = useState<JobDetail | null>(null);
+  const [job, setJob] = useState<JobPosting | null>(null);
+  const [pipeline, setPipeline] = useState<Candidate[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/jobs/${id}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Stelle nicht gefunden");
-        return (await res.json()) as JobDetail;
-      })
-      .then((data) => {
-        if (!cancelled) setJob(data);
+    Promise.all([fetchJob(id), fetchCandidates()])
+      .then(([posting, candidates]) => {
+        if (cancelled) return;
+        setJob(posting);
+        setPipeline(candidates.filter((candidate) => candidate.jobId === posting.id));
       })
       .catch((err) => {
         if (!cancelled) {
@@ -58,6 +54,8 @@ export function JobDetailView({ id }: { id: string }) {
     );
   }
 
+  const trace = safeHttpUrl(job.langfuseUrl ?? undefined);
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -69,7 +67,7 @@ export function JobDetailView({ id }: { id: string }) {
             {job.title}
           </h1>
           <p className="text-sm text-[var(--terminal-muted)]">
-            {job.company} · {job.location} · Owner {job.hiringOwner}
+            {job.company} · {job.location || "-"} · Owner {job.hiringOwner}
           </p>
           <div className="flex flex-wrap gap-2">
             <Link
@@ -94,43 +92,67 @@ export function JobDetailView({ id }: { id: string }) {
           <div>
             <h2 className="text-sm font-semibold">Muss-Anforderungen</h2>
             <ul className="mt-2 list-inside list-disc text-sm">
-              {job.mustHave.map((m) => (
-                <li key={m}>{m}</li>
+              {job.mustHave.map((item) => (
+                <li key={item}>{item}</li>
               ))}
             </ul>
           </div>
           <div>
             <h2 className="text-sm font-semibold">Nice-to-have</h2>
             <ul className="mt-2 list-inside list-disc text-sm">
-              {job.niceToHave.map((m) => (
-                <li key={m}>{m}</li>
+              {job.niceToHave.map((item) => (
+                <li key={item}>{item}</li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-[var(--terminal-muted)]">
-              Version {job.requirementsVersionId} · Sprachen{" "}
-              {job.languages.join(", ")}
-            </p>
           </div>
         </section>
 
+        <section className="border border-[var(--terminal-line)] bg-[var(--terminal-surface)] p-4 text-sm">
+          <h2 className="text-sm font-semibold">Logistik</h2>
+          <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-[var(--terminal-muted)]">Ort</dt>
+              <dd>{job.location || "-"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--terminal-muted)]">Stunden</dt>
+              <dd className="tabular-nums">{job.hoursPerWeek} h/W</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--terminal-muted)]">Start</dt>
+              <dd>{job.startWindow || "-"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--terminal-muted)]">Sprachen</dt>
+              <dd>{job.languages.length ? job.languages.join(", ") : "-"}</dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-xs text-[var(--terminal-muted)]">
+            Version {job.requirementsVersionId}
+          </p>
+          {trace ? (
+            <a className="mt-2 inline-block text-sm underline" href={trace} target="_blank" rel="noopener noreferrer">
+              Langfuse Trace
+            </a>
+          ) : null}
+        </section>
+
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">
-            Pipeline ({job.pipelineCount})
-          </h2>
-          {job.pipeline.length === 0 ? (
+          <h2 className="text-lg font-semibold">Pipeline ({pipeline.length})</h2>
+          {pipeline.length === 0 ? (
             <p className="text-sm text-[var(--terminal-muted)]">
               Noch keine Bewerbungen. Über Eingang erfassen.
             </p>
           ) : (
             <ul className="divide-y divide-[var(--terminal-line)] border border-[var(--terminal-line)]">
-              {job.pipeline.map((c) => (
-                <li key={c.id}>
+              {pipeline.map((candidate) => (
+                <li key={candidate.id}>
                   <Link
-                    href={`/candidates/${c.id}`}
+                    href={`/candidates/${candidate.id}`}
                     className="flex flex-col gap-1 px-4 py-3 hover:bg-[var(--terminal-surface)] sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <span className="font-medium">{c.fullName}</span>
-                    <CandidateStatusPill status={c.status} />
+                    <span className="font-medium">{candidate.fullName}</span>
+                    <CandidateStatusPill status={candidate.status} />
                   </Link>
                 </li>
               ))}

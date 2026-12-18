@@ -162,7 +162,12 @@ export function listEvents(candidateId: string): ActivityEvent[] {
 export function listNotes(candidateId: string): InternalNote[] {
   return getState()
     .notes.filter((n) => n.candidateId === candidateId)
-    .map(({ candidateId: _c, ...note }) => note);
+    .map((note) => ({
+      id: note.id,
+      body: note.body,
+      authorId: note.authorId,
+      createdAt: note.createdAt,
+    }));
 }
 
 export function addNote(candidateId: string, body: string, authorId = "hr.demo") {
@@ -390,7 +395,9 @@ export function createCall(
 function stripCall(
   call: CallSession & { mockStep?: number; createdAtMs?: number },
 ): CallSession {
-  const { mockStep: _m, createdAtMs: _c, ...rest } = call;
+  const rest: CallSession & { mockStep?: number; createdAtMs?: number } = { ...call };
+  delete rest.mockStep;
+  delete rest.createdAtMs;
   return rest;
 }
 

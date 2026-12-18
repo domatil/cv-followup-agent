@@ -10,7 +10,10 @@ import { useEffect, useRef, useState } from "react";
  */
 export function RouteWipe() {
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const id = window.setTimeout(() => setMounted(true), 0);
+    return () => window.clearTimeout(id);
+  }, []);
   if (!mounted) return null;
   return <RouteWipeActive />;
 }
@@ -27,9 +30,12 @@ function RouteWipeActive() {
     }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) return;
-    setWipe(true);
+    const start = window.setTimeout(() => setWipe(true), 0);
     const t = window.setTimeout(() => setWipe(false), 220);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(t);
+    };
   }, [pathname]);
 
   if (!wipe) return null;

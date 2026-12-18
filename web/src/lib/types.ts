@@ -64,6 +64,7 @@ export type CvDifference = {
   cvSays: string;
   candidateSaid: string;
   quote: string;
+  quoteTurnId?: string | null;
 };
 
 export type Logistics = {
@@ -98,7 +99,7 @@ export type CandidateProfile = {
   source: "rules" | "grok_build" | "sample";
   version: string;
   requirements: RequirementRow[];
-  gapsClarified: { id: string; explanation: string }[];
+  gapsClarified: { id: string; explanation: string; quotes?: Quote[] }[];
   differencesFromCv: CvDifference[];
   logistics?: Logistics;
   openPoints: string[];
@@ -191,6 +192,20 @@ export type ActivityEvent = {
   payload: Record<string, unknown>;
 };
 
+export type RequirementCoverage = {
+  requirementId: string;
+  cvStatus: "confirmed" | "unclear" | "missing";
+  coverage: string;
+  note?: string;
+};
+
+export type TranscriptTurn = {
+  turnId: string;
+  speaker: string;
+  text: string;
+  lang?: string | null;
+};
+
 export type Candidate = {
   id: string;
   slug: string;
@@ -207,12 +222,23 @@ export type Candidate = {
   assigneeId: string | null;
   highlights: string[];
   planQuestions: PlanQuestion[];
+  requirementCoverage?: RequirementCoverage[];
   preprocessingHint?: string;
   activeCallId?: string | null;
   callUrl?: string | null;
   langfuseUrl?: string | null;
+  langfuseUrls?: {
+    cv?: string | null;
+    plan?: string | null;
+    call?: string | null;
+    profile?: string | null;
+  };
   duplicateClusterId?: string | null;
   cvFileName?: string;
+  hasCv?: boolean;
+  germanSegmentInCall?: boolean;
+  differsFromCv?: boolean;
+  transcript?: TranscriptTurn[];
   profile?: CandidateProfile;
   decision: Decision;
   decisionRecord?: DecisionRecord | null;
@@ -236,6 +262,7 @@ export type JobPosting = {
   status: "draft" | "open" | "closed";
   headcount: number;
   createdAt: string;
+  langfuseUrl?: string | null;
 };
 
 export type CallSession = {

@@ -31,6 +31,46 @@ export function apiBaseUrl(): string | null {
   return API_BASE || null;
 }
 
+const BACKEND_ORIGIN =
+  process.env.NEXT_PUBLIC_BACKEND_ORIGIN?.replace(/\/$/, "") ??
+  "http://127.0.0.1:8000";
+
+/** Origin for routes that are not part of the /terminal contract. */
+export function backendOrigin(): string {
+  return BACKEND_ORIGIN;
+}
+
+export async function parseJob(input: { text?: string; url?: string }): Promise<void> {
+  const res = await fetch(`${BACKEND_ORIGIN}/jobs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
+    const detail = typeof body.detail === "string" ? body.detail : body.error;
+    throw new Error(detail ?? `Parse failed (${res.status})`);
+  }
+}
+
+export async function uploadCv(
+  jobId: string,
+  file: File,
+): Promise<{ id: number; status: string; hint?: string; name?: string }> {
+  const data = new FormData();
+  data.append("file", file, file.name);
+  const res = await fetch(`${BACKEND_ORIGIN}/jobs/${jobId}/candidates`, {
+    method: "POST",
+    body: data,
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
+    const detail = typeof body.detail === "string" ? body.detail : body.error;
+    throw new Error(detail ?? `Upload failed (${res.status})`);
+  }
+  return (await res.json()) as { id: number; status: string; hint?: string; name?: string };
+}
+
 /** Probe FastAPI (or sample /api/health) for integration checks. */
 export async function probeBackendHealth(): Promise<{
   ok: boolean;

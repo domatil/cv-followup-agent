@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { useCandidate } from "@/hooks/use-candidates";
 import {
   acknowledgeOpenPoints,
+  backendOrigin,
   completeIncomplete,
   completeInterview,
   createCallSession,
@@ -32,9 +33,11 @@ import {
 } from "@/lib/backend";
 import {
   callStatusLabel,
+  coverageLabel,
   eventTypeLabel,
   formatAtDate,
   kindLabel,
+  questionSourceLabel,
 } from "@/lib/labels";
 import { upsertCandidate } from "@/lib/store";
 import type {
@@ -104,8 +107,12 @@ export function CandidateDetail({ id }: { id: string }) {
   }, []);
 
   useEffect(() => {
-    if (!candidate) return;
-    void refreshSide(candidate.id);
+    const candidateId = candidate?.id;
+    if (!candidateId) return;
+    const timer = window.setTimeout(() => {
+      void refreshSide(candidateId);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [candidate?.id, candidate?.updatedAt, refreshSide]);
 
   useEffect(() => {
@@ -185,7 +192,7 @@ export function CandidateDetail({ id }: { id: string }) {
     try {
       const next = await reloadCandidate(c.id);
       upsertCandidate(next);
-      setBanner("Vorverarbeitung (Sample): Status PLANNED, Plan geladen.");
+      setBanner("Neu geladen. Status ist geplant, der Gesprächsplan ist da.");
       await refreshSide(c.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Reload fehlgeschlagen");
@@ -467,8 +474,18 @@ export function CandidateDetail({ id }: { id: string }) {
             ) : null}
             {candidate.status === "NEW" ? (
               <Button disabled={busy === "reload"} onClick={() => onReload(candidate)}>
-                {busy === "reload" ? "…" : "Vorverarbeitung laden"}
+                {busy === "reload" ? "…" : "Neu laden"}
               </Button>
+            ) : null}
+            {candidate.hasCv ? (
+              <a
+                href={`${backendOrigin()}/candidates/${candidate.id}/cv.pdf`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(buttonVariants({ variant: "secondary" }), "inline-flex min-h-11 items-center")}
+              >
+                Lebenslauf öffnen
+              </a>
             ) : null}
             {candidate.status === "PLANNED" || candidate.status === "CALL_READY" ? (
               <Button
@@ -564,14 +581,35 @@ export function CandidateDetail({ id }: { id: string }) {
                       </dt>
                       <dd className="break-all">
                         {safeHttpUrl(call.candidateCallUrl) ? (
-                          <a
-                            className="underline"
-                            href={safeHttpUrl(call.candidateCallUrl)!}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {call.candidateCallUrl}
-                          </a>
+                          <span className="flex flex-wrap items-center gap-2">
+                            <a
+                              className="underline"
+                              href={safeHttpUrl(call.candidateCallUrl)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {call.candidateCallUrl}
+                            </a>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => {
+                                const url = safeHttpUrl(call.candidateCallUrl);
+                                if (url) void navigator.clipboard.writeText(url);
+                                setBanner("Anruf-Link kopiert.");
+                              }}
+                            >
+                              Kopieren
+                            </Button>
+                            <a
+                              className={cn(buttonVariants(), "inline-flex min-h-11 items-center")}
+                              href={safeHttpUrl(call.candidateCallUrl)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Öffnen
+                            </a>
+                          </span>
                         ) : (
                           <span className="text-[var(--terminal-muted)]">
                             Link ungültig oder blockiert
@@ -598,6 +636,23 @@ export function CandidateDetail({ id }: { id: string }) {
               </section>
             )}
 
+            {candidate.requirementCoverage && candidate.requirementCoverage.length > 0 ? (
+              <section className="space-y-2">
+                <h2 className="text-lg font-semibold">Abdeckung im Lebenslauf</h2>
+                <ul className="border border-[var(--terminal-line)] p-4 text-sm">
+                  {candidate.requirementCoverage.map((row) => (
+                    <li key={row.requirementId} className="flex flex-wrap gap-2 py-1">
+                      <span className="tabular-nums">{row.requirementId}</span>
+                      <span>{coverageLabel(row.coverage)}</span>
+                      {row.note ? (
+                        <span className="text-[var(--terminal-muted)]">{row.note}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
             {candidate.planQuestions.length > 0 ? (
               <section className="space-y-3">
                 <h2 className="text-lg font-semibold">Gesprächsplan</h2>
@@ -610,8 +665,8 @@ export function CandidateDetail({ id }: { id: string }) {
                       <div>
                         <p className="text-sm">{q.text}</p>
                         <p className="text-xs text-[var(--terminal-muted)]">
-                          {q.language.toUpperCase()} · {q.source} · max{" "}
-                          {q.maxSeconds}s
+                          Anforderung {q.requirementId ?? "-"} · {questionSourceLabel(q.source)} ·{" "}
+                          {q.language.toUpperCase()} · max {q.maxSeconds}s
                         </p>
                       </div>
                     </li>
@@ -709,7 +764,13 @@ export function CandidateDetail({ id }: { id: string }) {
                             key={`${quote.turnId}-${quote.text}`}
                             className="mt-3 border-l-2 border-[var(--terminal-line)] pl-3 text-sm italic"
                           >
-                            „{quote.text}“
+                            {quote.turnId ? (
+                              <a className="underline" href={`#turn-${quote.turnId}`}>
+                                „{quote.text}“
+                              </a>
+                            ) : (
+                              <>„{quote.text}“</>
+                            )}
                             <span className="mt-1 block text-xs not-italic text-[var(--terminal-muted)]">
                               {quote.source ?? "call"} · Turn {quote.turnId}
                               {quote.sourceLocator
@@ -756,8 +817,97 @@ export function CandidateDetail({ id }: { id: string }) {
                     </dl>
                   </section>
                 ) : null}
+
+                {candidate.profile.differencesFromCv.length > 0 ? (
+                  <section className="space-y-3">
+                    <h2 className="text-lg font-semibold">Abweichungen vom Lebenslauf</h2>
+                    <ul className="space-y-3">
+                      {candidate.profile.differencesFromCv.map((diff) => (
+                        <li key={`${diff.topic}-${diff.quote}`} className="border border-[var(--terminal-line)] p-4 text-sm">
+                          <p className="font-medium">{diff.topic}</p>
+                          <p className="mt-1">Lebenslauf: {diff.cvSays}</p>
+                          <p>Im Anruf: {diff.candidateSaid}</p>
+                          {diff.quote ? (
+                            <p className="mt-2 italic">
+                              {diff.quoteTurnId ? (
+                                <a className="underline" href={`#turn-${diff.quoteTurnId}`}>
+                                  „{diff.quote}“
+                                </a>
+                              ) : (
+                                <>„{diff.quote}“</>
+                              )}
+                            </p>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+
+                {candidate.profile.gapsClarified.length > 0 ? (
+                  <section className="space-y-2">
+                    <h2 className="text-lg font-semibold">Geklärte Lücken</h2>
+                    <ul className="space-y-2 text-sm">
+                      {candidate.profile.gapsClarified.map((gap) => (
+                        <li key={gap.id}>
+                          <span className="tabular-nums">{gap.id}</span> {gap.explanation}
+                          {(gap.quotes ?? []).map((quote) =>
+                            quote.turnId ? (
+                              <a key={quote.turnId} className="ml-2 underline" href={`#turn-${quote.turnId}`}>
+                                Turn {quote.turnId}
+                              </a>
+                            ) : null,
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
               </>
             )}
+
+            {candidate.transcript && candidate.transcript.length > 0 ? (
+              <section id="transcript" className="space-y-3">
+                <h2 className="text-lg font-semibold">Transkript</h2>
+                <ol className="space-y-3 border border-[var(--terminal-line)] p-4">
+                  {candidate.transcript.map((turn) => (
+                    <li key={turn.turnId} id={`turn-${turn.turnId}`} className="scroll-mt-24 text-sm">
+                      <p className="text-xs text-[var(--terminal-muted)]">
+                        {turn.turnId} · {turn.speaker}
+                        {turn.lang ? ` · ${turn.lang}` : ""}
+                      </p>
+                      <p>{turn.text}</p>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null}
+
+            {candidate.langfuseUrl || candidate.langfuseUrls ? (
+              <section className="space-y-2">
+                <h2 className="text-lg font-semibold">Langfuse</h2>
+                <ul className="space-y-1 text-sm">
+                  {(
+                    [
+                      ["Profil", candidate.langfuseUrls?.profile ?? candidate.langfuseUrl],
+                      ["Anruf", candidate.langfuseUrls?.call],
+                      ["Plan", candidate.langfuseUrls?.plan],
+                      ["Lebenslauf", candidate.langfuseUrls?.cv],
+                    ] as const
+                  ).map(([label, url]) => {
+                    const safe = safeHttpUrl(url ?? undefined);
+                    if (!safe) return null;
+                    return (
+                      <li key={label}>
+                        <a className="underline" href={safe} target="_blank" rel="noopener noreferrer">
+                          {label}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null}
 
             <section className="space-y-3 border border-[var(--terminal-line)] p-4">
               <h2 className="text-lg font-semibold">Interne Notizen</h2>

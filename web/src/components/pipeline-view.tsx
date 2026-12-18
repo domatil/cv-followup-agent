@@ -92,14 +92,27 @@ export function PipelineView() {
   const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [startUntil, setStartUntil] = useState("");
+  const [germanOnly, setGermanOnly] = useState(false);
+  const [differsOnly, setDiffersOnly] = useState(false);
 
   const rows = useMemo(
     () =>
-      candidates.filter(
-        (c) =>
-          matchesFilter(c, filter) && (!jobFilter || c.jobId === jobFilter),
-      ),
-    [candidates, filter, jobFilter],
+      candidates.filter((c) => {
+        if (!matchesFilter(c, filter) || (jobFilter && c.jobId !== jobFilter)) {
+          return false;
+        }
+        if (startUntil) {
+          const start = c.profile?.logistics?.earliestStartDate;
+          if (!start || start > startUntil) return false;
+        }
+        if (germanOnly && !c.germanSegmentInCall) return false;
+        if (differsOnly && !c.differsFromCv && !(c.profile?.differencesFromCv.length)) {
+          return false;
+        }
+        return true;
+      }),
+    [candidates, filter, jobFilter, startUntil, germanOnly, differsOnly],
   );
 
   const readyCount = candidates.filter((c) => c.status === "PROFILE_READY").length;
@@ -166,6 +179,34 @@ export function PipelineView() {
               {f.label}
             </button>
           ))}
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3 border border-[var(--terminal-line)] px-3 py-3 text-sm">
+          <label className="space-y-1">
+            <span className="block text-xs text-[var(--terminal-muted)]">Start bis</span>
+            <input
+              type="date"
+              value={startUntil}
+              onChange={(e) => setStartUntil(e.target.value)}
+              className="min-h-11 border border-[var(--line)] bg-[var(--bg)] px-2 text-[var(--terminal-ink)]"
+            />
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={germanOnly}
+              onChange={(e) => setGermanOnly(e.target.checked)}
+            />
+            Teil des Anrufs auf Deutsch
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={differsOnly}
+              onChange={(e) => setDiffersOnly(e.target.checked)}
+            />
+            Weicht vom CV ab
+          </label>
         </div>
 
         {message ? (

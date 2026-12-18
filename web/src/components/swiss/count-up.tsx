@@ -20,8 +20,8 @@ export function CountUp({
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
-      setN(value);
-      return;
+      const id = window.setTimeout(() => setN(value), 0);
+      return () => window.clearTimeout(id);
     }
     const start = performance.now();
     const from = 0;

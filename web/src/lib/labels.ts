@@ -64,6 +64,32 @@ export function kindLabel(kind: RequirementKind): string {
   return kind === "must" ? "Muss" : "Nice-to-have";
 }
 
+export function questionSourceLabel(source: string): string {
+  switch (source) {
+    case "gap":
+      return "Lücke";
+    case "vague_claim":
+      return "unklare Angabe";
+    case "inconsistency":
+      return "Abweichung";
+    case "requirement":
+      return "Anforderung";
+    case "language_check":
+      return "Sprachcheck";
+    case "logistics":
+      return "Logistik";
+    default:
+      return source;
+  }
+}
+
+export function coverageLabel(coverage: string): string {
+  if (coverage === "in CV") return "Im CV";
+  if (coverage === "unclear") return "Unklar";
+  if (coverage === "not in CV") return "Nicht im CV";
+  return coverage;
+}
+
 export function callStatusLabel(status: CallSessionStatus): string {
   switch (status) {
     case "created":

@@ -7,8 +7,9 @@ const PRIVATE = { "cache-control": "private, no-store" };
  * Sample routes stay open on this machine; the FastAPI backend is the contract.
  */
 export async function refuseUnauthenticated(
-  _request: Request,
+  request: Request,
 ): Promise<Response | null> {
+  void request;
   return null;
 }
 

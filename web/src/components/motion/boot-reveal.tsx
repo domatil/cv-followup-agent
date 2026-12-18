@@ -44,17 +44,22 @@ export function BootReveal() {
   const [phase, setPhase] = useState<"idle" | "show" | "wipe" | "done">("idle");
 
   useEffect(() => {
-    if (readBootDone() || prefersReducedMotion() || isEmbeddedPreview()) {
-      setPhase("done");
-      return;
-    }
-    setPhase("show");
-    const t1 = window.setTimeout(() => setPhase("wipe"), 900);
-    const t2 = window.setTimeout(() => {
-      writeBootDone();
-      setPhase("done");
-    }, 1400);
+    let t1 = 0;
+    let t2 = 0;
+    const t0 = window.setTimeout(() => {
+      if (readBootDone() || prefersReducedMotion() || isEmbeddedPreview()) {
+        setPhase("done");
+        return;
+      }
+      setPhase("show");
+      t1 = window.setTimeout(() => setPhase("wipe"), 900);
+      t2 = window.setTimeout(() => {
+        writeBootDone();
+        setPhase("done");
+      }, 1400);
+    }, 0);
     return () => {
+      window.clearTimeout(t0);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
