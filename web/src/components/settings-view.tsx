@@ -19,6 +19,9 @@ export function SettingsView() {
     ok: boolean;
     mode: string;
     detail?: string;
+    voiceProvider?: string;
+    livekitConfigured?: boolean;
+    langfuseConfigured?: boolean;
   } | null>(null);
   const [contractVersion, setContractVersion] = useState<string | null>(null);
 
@@ -71,6 +74,18 @@ export function SettingsView() {
             <div>
               <dt className="text-xs text-[var(--terminal-muted)]">Seam-Version</dt>
               <dd>{contractVersion ?? "-"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--terminal-muted)]">Voice Provider</dt>
+              <dd>{health?.voiceProvider ?? "-"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--terminal-muted)]">LiveKit konfiguriert</dt>
+              <dd>{health?.livekitConfigured == null ? "-" : health.livekitConfigured ? "ja" : "nein"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--terminal-muted)]">Langfuse konfiguriert</dt>
+              <dd>{health?.langfuseConfigured == null ? "-" : health.langfuseConfigured ? "ja" : "nein"}</dd>
             </div>
           </dl>
           <ol className="list-decimal space-y-1 pl-5 text-sm text-[var(--terminal-muted)]">

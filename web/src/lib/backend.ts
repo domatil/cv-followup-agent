@@ -76,16 +76,28 @@ export async function probeBackendHealth(): Promise<{
   ok: boolean;
   mode: string;
   detail?: string;
+  voiceProvider?: string;
+  livekitConfigured?: boolean;
+  langfuseConfigured?: boolean;
 }> {
   try {
     const res = await fetch(local("/health"), { cache: "no-store" });
     if (!res.ok) {
       return { ok: false, mode: API_BASE ? "backend" : "sample", detail: `HTTP ${res.status}` };
     }
-    const body = (await res.json()) as { ok?: boolean; mode?: string };
+    const body = (await res.json()) as {
+      ok?: boolean;
+      mode?: string;
+      voiceProvider?: string;
+      livekitConfigured?: boolean;
+      langfuseConfigured?: boolean;
+    };
     return {
       ok: Boolean(body.ok),
       mode: body.mode ?? (API_BASE ? "backend" : "sample"),
+      voiceProvider: body.voiceProvider,
+      livekitConfigured: body.livekitConfigured,
+      langfuseConfigured: body.langfuseConfigured,
     };
   } catch (err) {
     return {
