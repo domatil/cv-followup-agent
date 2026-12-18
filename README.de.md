@@ -1,0 +1,150 @@
+[English](README.md) | **Deutsch**
+
+# CV Follow-Up Agent
+
+Ein Sprachagent, der das erste Telefoninterview der Personalabteilung übernimmt. Er liest Stellenausschreibung und Lebenslauf, findet Unklares und Fehlendes und ruft die Bewerberin oder den Bewerber über einen Anruf-Link im Browser an. Im Gespräch stellt er nur die Rückfragen, die für diese Stelle zählen. HR bekommt ein Bewerberprofil zurück, das ausschließlich Fakten enthält.
+
+## Was er tut
+
+1. Er liest Stellenausschreibung und Lebenslauf.
+2. Er plant gezielte Rückfragen: unklare Daten, vage Fähigkeiten, fehlende Rahmendaten wie der Starttermin.
+3. Er ruft die Person über einen Link im Browser an.
+4. Er erstellt ein erweitertes Profil. Jedes Zitat darin wird gegen das Transkript geprüft.
+
+Danach lädt HR ein, legt die Bewerbung in den Pool oder sagt ab. Dieser Schritt passiert immer von Hand.
+
+## Feste Regeln
+
+Der Agent sammelt und klärt Fakten. Mehr tut er nicht.
+
+| Erlaubt | Nicht erlaubt |
+|---|---|
+| Fakten sammeln und klären | Bewerten, reihen, filtern oder ablehnen |
+| Aus dem Transkript zitieren | Tonfall, Stimme oder Emotionen analysieren |
+| Unterschiede zwischen Lebenslauf und geklärten Fakten zeigen | Automatisch einladen oder absagen |
+| Geschützte Themen streichen | Fragen zu Alter, Familie, Kindern, Religion, Gesundheit, ethnischer Zugehörigkeit oder Herkunft |
+
+Jede Personalentscheidung bleibt bei einem Menschen.
+
+## Inhalt
+
+1. [Schnellstart](#schnellstart)
+2. [Einstellungen](#einstellungen)
+3. [Tests](#tests)
+4. [Streamlit als Ersatzoberfläche](#streamlit-als-ersatzoberfläche)
+5. [So funktioniert es](#so-funktioniert-es)
+6. [Demo in fünf Schritten](#demo-in-fünf-schritten)
+7. [Weitere Dokumente](#weitere-dokumente)
+8. [Team](#team)
+
+## Schnellstart
+
+Sie brauchen Python 3 sowie Node.js mit npm. Alle Befehle laufen im Hauptordner des Repositorys.
+
+**1. Einmal einrichten**
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cd web && npm install && cd ..
+cp .env.example .env
+cp web/.env.example web/.env.local
+python -m seed.seed --reset
+```
+
+Der letzte Befehl füllt die Datenbank mit Demodaten: 3 Stellen und 39 erfundene Bewerbungen.
+
+**2. Starten**
+
+```bash
+scripts/dev.sh
+```
+
+Das startet die API, das Terminal (die Weboberfläche) und, wenn `VOICE_PROVIDER=mazed` gesetzt ist, den LiveKit-Worker.
+
+**3. Öffnen**
+
+Öffnen Sie http://localhost:4317. Das ist die einzige Adresse, die Sie brauchen. Das Terminal leitet API-Anfragen an FastAPI weiter, das auf `127.0.0.1:8000` läuft.
+
+**4. Beenden**
+
+Drücken Sie Strg+C im selben Terminalfenster. Laufen danach noch Prozesse, beendet `scripts/stop.sh` sie über ihre Ports.
+
+## Einstellungen
+
+Beide Werte stehen in `.env`.
+
+| Variable | Wert | Bedeutung |
+|---|---|---|
+| `PUBLIC_BASE_URL` | `http://localhost:4317` | Grundadresse für Anruf-Links. Muss auf das Terminal zeigen, nicht auf die API. |
+| `VOICE_PROVIDER` | `text` | Gespräch im Browser per Sprache oder Tippen. Kein Sprachdienst nötig. |
+| `VOICE_PROVIDER` | `mazed` | Gespräch über Percept-1 via LiveKit. `scripts/dev.sh` startet dann zusätzlich den LiveKit-Worker. |
+
+In beiden Fällen lädt die Anrufseite von `http://localhost:4317/call/<token>`.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest -q tests
+```
+
+## Streamlit als Ersatzoberfläche
+
+<details>
+<summary>Befehle anzeigen</summary>
+
+Eine zweite Oberfläche für den Fall, dass das Terminal nicht verfügbar ist. Sie spricht direkt mit FastAPI und ersetzt nicht die Adresse oben.
+
+```bash
+.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+cd frontend && ../.venv/bin/streamlit run Plans.py --server.address 127.0.0.1
+```
+
+</details>
+
+## So funktioniert es
+
+### Status einer Bewerbung
+
+```text
+NEW -> PLANNED -> CALL_SENT -> IN_CALL -> COMPLETED -> PROFILE_READY -> HR_DECIDED
+```
+
+Hebt niemand ab, wechselt der Status auf `NO_ANSWER` und der Anruf wird wiederholt, höchstens 2 Mal.
+
+### Schritte und Dateien
+
+| Schritt | Datei | Ergebnis | Detail |
+|---|---|---|---|
+| 1. Stelle lesen | `agents/job_parser.py` | `schemas/job.py` | Nimmt Ausschreibungstext oder eine URL. |
+| 2. Lebenslauf lesen | `agents/cv_parser.py` | `schemas/cv.py` | Liest den PDF-Text. Lücken im Lebenslauf berechnet `services/dates.py`. Geschützte Daten werden verworfen. |
+| 3. Fragen planen | `agents/planner.py` | `schemas/plan.py` | Eine Schutzregel streicht Fragen zu geschützten Themen. Keine Bildschirmfreigabe. |
+| 4. Gespräch führen | `voice/session.py` | Transkript | `CallEngine` mit Systemprompt und Werkzeugen. Die Sprachanbieter liegen in `voice/`. |
+| 5. Profil erstellen | `agents/profile_builder.py` | `schemas/profile.py` | Jedes Zitat wird gegen das Transkript geprüft. |
+| 6. HR zeigen | `frontend/` | Oberfläche | Seiten: Plans, Dashboard (Faktenfilter), Candidate (Lebenslauf neben geklärten Fakten, Zitate mit dem Transkript verknüpft). |
+
+## Demo in fünf Schritten
+
+1. **Starten:** `.venv/bin/python -m seed.seed --reset` ausführen, dann `scripts/dev.sh`, dann http://localhost:4317 öffnen.
+2. **Pipeline ansehen:** 3 Stellen, 39 erfundene Bewerbungen in allen Phasen. Öffnen Sie Sofia Marin. Die Lebenslauf-Analyse zeigt drei offene Punkte: eine Lücke 2024, „4 Jahre“ Erfahrung, die nicht zu den Daten passen, und vage Angaben zu Fähigkeiten. Darunter stehen die geplanten Fragen.
+3. **Anruf anlegen:** Klicken Sie auf „Anruf-Link“. Die App legt den Anruf und eine vorbereitete E-Mail an die Bewerberin an. Öffnen Sie den Link in Chrome.
+4. **Gespräch führen:** Eine Person aus der Jury antwortet als Sofia, nur per Sprache. Themen: die Lücke, die 4 Jahre, eine Python-Analyse in eigenen Worten, der mögliche Starttermin.
+5. **Ergebnis prüfen:** Die Bewerberseite zeigt das Profil aus reinen Fakten. Jedes Zitat führt zu seiner Stelle im Transkript, Abweichungen zum Lebenslauf sind markiert. HR bestätigt die offenen Punkte und entscheidet: einladen, Pool oder absagen. Eine Punktzahl gibt es nirgends.
+
+## Weitere Dokumente
+
+| Datei | Inhalt |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Für Coding-Agenten: Einrichtung, feste Regeln, alles starten und prüfen, Definition of Done. |
+| [GROK_BUILD_PLAN.md](GROK_BUILD_PLAN.md) | Abstimmung im Team und der Modus ohne API-Schlüssel. |
+| [TEAM_BRIEFING_DE.md](TEAM_BRIEFING_DE.md) | Team-Briefing auf Deutsch. |
+
+## Team
+
+Entstanden beim Grok Build Hackathon Vienna (WU Wien) am 18. Dezember 2026.
+
+| Mitwirkende | GitHub |
+|---|---|
+| Dominik Kravecas | [@domatil](https://github.com/domatil) |
+| bubbleboybtw | [@bubbleboybtw](https://github.com/bubbleboybtw) |
+| WallstreetLeo | [@WallstreetLeo](https://github.com/WallstreetLeo) |

@@ -1,103 +1,150 @@
+**English** | [Deutsch](README.de.md)
+
 # CV Follow-Up Agent
-AI voice agent that replaces the first-round HR phone screen. It reads the job posting and the CV, finds what is unclear or missing, calls the candidate (browser call link) and asks targeted follow-up questions. Output: an enriched, fact-only candidate profile for HR.
-[English](#english) · [Deutsch](#deutsch)
-**Core principle:** the agent never scores, ranks, filters or rejects. It only collects and clarifies facts. No tone/emotion analysis. Every decision is a manual HR action.
-AI voice agent for the first HR phone screen. It reads the job and the CV, finds gaps, calls the candidate via a browser link, and returns a fact-only profile. HR decides. The agent never scores.
-## Run
----
-Setup once, from the repo root:
-## English
-### What it does
-1. Parse job posting and CV.
-2. Plan targeted follow-up questions (unclear dates, vague skills, missing logistics).
-3. Call the candidate through a browser link.
-4. Build an enriched profile with quotes verified against the transcript.
-HR then invites, pools, or rejects. That step is always manual.
-### Hard rules
+
+A voice agent that takes over the first HR phone screen. It reads the job posting and the CV, finds what is unclear or missing, and calls the candidate through a browser call link. In that call it asks only the follow-up questions that matter for this job. HR gets back a candidate profile that holds facts only.
+
+## What it does
+
+1. Reads the job posting and the CV.
+2. Plans targeted follow-up questions: unclear dates, vague skills, missing logistics such as start date.
+3. Calls the candidate through a browser link.
+4. Builds an enriched profile. Every quote in it is checked against the transcript.
+
+HR then invites, pools or rejects. That step is always manual.
+
+## Hard rules
+
+The agent collects and clarifies facts. That is all it does.
+
 | Allowed | Not allowed |
-| --- | --- |
-| Collect and clarify facts | Score, rank, filter, or reject |
-| Quote the transcript | Tone or emotion analysis |
-| Show CV vs clarified differences | Auto-invite or auto-reject |
-| Drop protected topics | Age, family, children, religion, health, ethnicity, origin |
+|---|---|
+| Collect and clarify facts | Score, rank, filter or reject |
+| Quote the transcript | Analyse tone, voice or emotion |
+| Show differences between CV and clarified facts | Invite or reject automatically |
+| Drop protected topics | Ask about age, family, children, religion, health, ethnicity or origin |
+
 Every hiring decision stays with a human.
-### Run
-One-time setup from the repo root:
+
+## Contents
+
+1. [Quick start](#quick-start)
+2. [Configuration](#configuration)
+3. [Tests](#tests)
+4. [Streamlit backup UI](#streamlit-backup-ui)
+5. [How it works](#how-it-works)
+6. [Demo in five steps](#demo-in-five-steps)
+7. [Further documents](#further-documents)
+8. [Team](#team)
+
+## Quick start
+
+You need Python 3 and Node.js with npm. Run every command from the repository root.
+
+**1. Set up once**
+
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-
-[3 lines collapsed]
-
+cd web && npm install && cd ..
+cp .env.example .env
+cp web/.env.example web/.env.local
 python -m seed.seed --reset
 ```
-In `.env`, call links use the Terminal:
-In `.env`:
-```bash
-PUBLIC_BASE_URL=http://localhost:4317
-```
-Start API, the LiveKit worker when `VOICE_PROVIDER=mazed`, and the Terminal:
-Start the stack (API, Terminal, and LiveKit worker when `VOICE_PROVIDER=mazed`):
+
+The last command fills the database with demo data: 3 jobs and 39 fictional candidates.
+
+**2. Start**
+
 ```bash
 scripts/dev.sh
 ```
-Open [http://localhost:4317](http://localhost:4317/). That is the only address. Next proxies FastAPI, which listens on `127.0.0.1:8000`. Ctrl+C stops the stack. `scripts/stop.sh` stops the same processes by port.
-Open **[http://localhost:4317](http://localhost:4317/)** — that is the only address for the Terminal. Next proxies FastAPI on `127.0.0.1:8000`. Stop with Ctrl+C or `scripts/stop.sh`.
-`VOICE_PROVIDER=text` uses the browser call page (speech or typing). `VOICE_PROVIDER=mazed` uses Percept-1 through LiveKit. The call page still loads from `http://localhost:4317/call/`.
+
+This starts the API, the Terminal (web interface) and, if `VOICE_PROVIDER=mazed` is set, the LiveKit worker.
+
+**3. Open**
+
+Open http://localhost:4317. That is the only address you need. The Terminal forwards API requests to FastAPI, which listens on `127.0.0.1:8000`.
+
+**4. Stop**
+
+Press Ctrl+C in the same terminal. If processes are still running, `scripts/stop.sh` stops them by port.
+
+## Configuration
+
+Both settings live in `.env`.
+
+| Variable | Value | Meaning |
+|---|---|---|
+| `PUBLIC_BASE_URL` | `http://localhost:4317` | Base address for call links. Must point to the Terminal, not to the API. |
+| `VOICE_PROVIDER` | `text` | Call in the browser by speech or typing. No voice service needed. |
+| `VOICE_PROVIDER` | `mazed` | Call through Percept-1 via LiveKit. `scripts/dev.sh` then also starts the LiveKit worker. |
+
+With either provider, the call page loads from `http://localhost:4317/call/<token>`.
+
+## Tests
+
 ```bash
 .venv/bin/python -m pytest -q tests
 ```
-| `VOICE_PROVIDER` | Behaviour |
-| --- | --- |
-| `text` | Browser call page (speech or typing) |
-| `mazed` | Percept-1 via LiveKit |
-Call page in both modes: `http://localhost:4317/call/`.
+
+## Streamlit backup UI
+
 <details>
-<summary>Streamlit backup (not the Terminal)</summary>
-Streamlit talks to FastAPI directly. Do not open it instead of port 4317.
+<summary>Show commands</summary>
+
+A second interface for when the Terminal is not available. It talks to FastAPI directly and is not a replacement for the address above.
+
 ```bash
 .venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 cd frontend && ../.venv/bin/streamlit run Plans.py --server.address 127.0.0.1
 ```
+
 </details>
-### Demo (Sofia Marin)
-1. Seed and start: `python -m seed.seed --reset` → `scripts/dev.sh` → open [http://localhost:4317](http://localhost:4317/).
-2. Pipeline: 3 jobs, 39 fictional candidates. Open **Sofia Marin** — CV gap 2024, “4 years” vs dates, vague skills, planned questions.
-3. Create **Call link** — opens call + prepared candidate email. Use Chrome.
-4. Answer as Sofia (audio): gap, years claim, Python analysis in words, start date.
-5. Candidate page: fact-only profile, quotes linked to transcript, CV differences. HR notes open points and decides (invite / pool / reject). No score on any screen.
-### Status flow
+
+## How it works
+
+### Status of an application
+
+```text
+NEW -> PLANNED -> CALL_SENT -> IN_CALL -> COMPLETED -> PROFILE_READY -> HR_DECIDED
 ```
-NEW → PLANNED → CALL_SENT → IN_CALL → COMPLETED → PROFILE_READY → HR_DECIDED
-                                                      ↑
-                              NO_ANSWER → retry (max 2)
-```
-### Pipeline modules
-| Step | Module | Output |
-| --- | --- | --- |
-| 1 | `agents/job_parser.py` | `schemas/job.py` |
-| 2 | `agents/cv_parser.py` | `schemas/cv.py` (gaps in `services/dates.py`; protected data dropped) |
-| 3 | `agents/planner.py` | `schemas/plan.py` (guardrail drops protected questions) |
-| 4 | `voice/session.py` | CallEngine: prompt, tools, transcript (`voice/` providers) |
-| 5 | `agents/profile_builder.py` | `schemas/profile.py` (quotes checked against transcript) |
-| 6 | `frontend/` | Plans, Dashboard (fact filters), Candidate (CV vs clarified) |
-### Docs
-- [AGENTS.md](AGENTS.md) — setup, hard rules, checks, Definition of Done
-- [GROK_BUILD_PLAN.md](GROK_BUILD_PLAN.md) — coordination, no-API-key mode
-- [TEAM_BRIEFING_DE.md](TEAM_BRIEFING_DE.md) — team briefing (German)
-### Team
-Grok Build Hackathon Vienna (WU Wien), 18 December 2026.
+
+If the candidate does not answer, the status becomes `NO_ANSWER` and the call is retried, at most 2 times.
+
+### Steps and files
+
+| Step | File | Result | Detail |
+|---|---|---|---|
+| 1. Read the job | `agents/job_parser.py` | `schemas/job.py` | Accepts job text or a URL. |
+| 2. Read the CV | `agents/cv_parser.py` | `schemas/cv.py` | Reads PDF text. Gaps in the CV are computed in `services/dates.py`. Protected data is dropped. |
+| 3. Plan questions | `agents/planner.py` | `schemas/plan.py` | A guardrail removes questions on protected topics. No screen sharing. |
+| 4. Hold the call | `voice/session.py` | Transcript | `CallEngine` with system prompt and tools. Voice providers live in `voice/`. |
+| 5. Build the profile | `agents/profile_builder.py` | `schemas/profile.py` | Every quote is checked against the transcript. |
+| 6. Show it to HR | `frontend/` | Interface | Pages: Plans, Dashboard (fact filters), Candidate (CV next to clarified facts, quotes linked to the transcript). |
+
+## Demo in five steps
+
+1. **Start:** run `.venv/bin/python -m seed.seed --reset`, then `scripts/dev.sh`, and open http://localhost:4317.
+2. **Look at the pipeline:** 3 jobs, 39 fictional candidates in every stage. Open Sofia Marin. The CV analysis shows three open points: a gap in 2024, "4 years" of experience that do not match the dates, and vague skill entries. Below are the planned questions.
+3. **Create the call:** click "Anruf-Link". The app creates the call and a prepared email to the candidate. Open the link in Chrome.
+4. **Hold the call:** a judge answers as Sofia, by voice only. Topics: the gap, the 4 years, a Python analysis described in words, the possible start date.
+5. **Check the result:** the candidate page shows the fact-only profile. Each quote links to its place in the transcript, and differences to the CV are marked. HR confirms the open points and decides: invite, pool or reject. There is no score anywhere.
+
+## Further documents
+
+| File | Content |
+|---|---|
+| [AGENTS.md](AGENTS.md) | For coding agents: setup, hard rules, running and checking everything, Definition of Done. |
+| [GROK_BUILD_PLAN.md](GROK_BUILD_PLAN.md) | Coordination and the mode without an API key. |
+| [TEAM_BRIEFING_DE.md](TEAM_BRIEFING_DE.md) | Team briefing in German. |
+
+## Team
+
+Built at the Grok Build Hackathon Vienna (WU Wien) on 18 December 2026.
+
 | Contributor | GitHub |
-| --- | --- |
+|---|---|
 | Dominik Kravecas | [@domatil](https://github.com/domatil) |
 | bubbleboybtw | [@bubbleboybtw](https://github.com/bubbleboybtw) |
 | WallstreetLeo | [@WallstreetLeo](https://github.com/WallstreetLeo) |
----
-## Deutsch
-### Was es tut
-1. Stellenanzeige und Lebenslauf lesen.
-2. Gezielte Nachfragen planen (unklare Daten, vage Skills, fehlende Logistik).
-3. Kandidat:in über einen Browser-Link anrufen.
-4. Ein angereichertes Profil bauen — nur Fakten, mit Zitaten aus dem Transkript.
-HR lädt ein, legt in den Pool oder sagt ab. Das ist immer eine manuelle Entscheidung.
-### Harte Regeln
