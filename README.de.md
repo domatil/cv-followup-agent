@@ -30,7 +30,7 @@ Jede Personalentscheidung bleibt bei einem Menschen.
 
 ![Demo: Pipeline, Lebenslauf-Analyse, ein Gespräch im Browser und das Faktenprofil für HR](docs/demo/demo.gif)
 
-Ganzes Video: [docs/demo/demo.mp4](docs/demo/demo.mp4) (1 Minute, ohne Ton). Das Gespräch im Video wird im Browser-Ersatzmodus getippt; mit Percept-1 läuft derselbe Plan als Sprachanruf.
+Ganzes Video: [docs/demo/demo.mp4](docs/demo/demo.mp4) (75 Sekunden, beschleunigt, ohne Ton). Das Gespräch im Video wird im Browser-Ersatzmodus getippt; mit Percept-1 läuft derselbe Plan als Sprachanruf.
 
 | Start | Pipeline |
 |---|---|

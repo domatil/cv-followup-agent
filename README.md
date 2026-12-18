@@ -30,7 +30,7 @@ Every hiring decision stays with a human.
 
 ![Demo: pipeline, CV analysis, a call in the browser and the fact profile for HR](docs/demo/demo.gif)
 
-Full video: [docs/demo/demo.mp4](docs/demo/demo.mp4) (1 minute, no sound). The call in the video is typed in the browser fallback; with Percept-1 the same plan runs as a voice call.
+Full video: [docs/demo/demo.mp4](docs/demo/demo.mp4) (75 seconds, sped up, no sound). The call in the video is typed in the browser fallback; with Percept-1 the same plan runs as a voice call.
 
 | Start | Pipeline |
 |---|---|
