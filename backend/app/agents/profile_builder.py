@@ -6,7 +6,6 @@ import re
 from datetime import date
 
 from dateutil.relativedelta import relativedelta
-from rapidfuzz import fuzz
 
 from ..schemas.cv import CVProfile
 from ..schemas.job import JobParsed
@@ -226,20 +225,14 @@ def _statement(text: str | None) -> str | None:
 
 
 def _as_quote(text: str | None, transcript: list[TranscriptTurn]) -> Quote | None:
+    """The quote with the turn it was said in. turn_id stays empty when it is not verbatim in any
+    candidate turn; verify_quotes then drops it."""
     spoken = _statement(text)
     if not spoken or spoken == _PRIVATE:
         return None
-    low = spoken.lower()
-    candidates = [t for t in transcript if t.speaker == "candidate" and t.text.strip()]
-    for turn in candidates:
-        body = turn.text.lower()
-        if low in body or body in low:
+    for turn in transcript:
+        if turn.speaker == "candidate" and guardrails.quote_in_turn(spoken, turn.text):
             return Quote(text=spoken, turn_id=turn.turn_id)
-    if not candidates:
-        return Quote(text=spoken, turn_id="")
-    best = max(candidates, key=lambda t: fuzz.partial_ratio(low, t.text.lower()))
-    if fuzz.partial_ratio(low, best.text.lower()) >= 85:
-        return Quote(text=spoken, turn_id=best.turn_id)
     return Quote(text=spoken, turn_id="")
 
 

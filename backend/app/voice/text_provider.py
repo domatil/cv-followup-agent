@@ -4,6 +4,7 @@ This is the browser fallback when Percept-1 is not used. It does not call an LLM
 The call is audio only.
 """
 import logging
+import re
 import time
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -13,7 +14,40 @@ from .session import CallEngine
 
 log = logging.getLogger(__name__)
 MAX_CALL_SECONDS = 7 * 60
-NEGATIVE = {"no", "nope", "nein", "not okay", "not ok", "i don't agree", "lieber nicht"}
+_DECLINE_RX = re.compile(
+    r"\b(?:no|nope|nah|nein|n\u00f6)\b(?!\s+(?:problem|worries|issue))"
+    r"|\b(?:do not|don't|dont|doesn't|won't|cannot|can't|not)\s+(?:\w+\s+){0,2}"
+    r"(?:consent|agree|okay|ok|fine|want|like|comfortable|happy|accept)"
+    r"|\bnot\s+(?:okay|ok|fine)\b|\brather not\b|\bi refuse\b|\bdecline\b|\bwithdraw\b"
+    r"|\b(?:stimme|stimm)\s+(?:dem\s+)?nicht\s+zu\b|\bnicht\s+einverstanden\b|\blieber nicht\b"
+    r"|\bm\u00f6chte\s+(?:das\s+)?nicht\b|\bwill\s+(?:das\s+)?nicht\b|\bkeine\s+(?:aufnahme|einwilligung|zustimmung)\b",
+    re.IGNORECASE,
+)
+_AGREE_RX = re.compile(
+    r"\b(?:yes|yeah|yep|yup|sure|okay|ok|fine|alright|all right|of course|go ahead|i agree|i consent|"
+    r"no problem|no worries|ja|jo|passt|gerne|gern|einverstanden|klar|natürlich|kein problem|okay f\u00fcr mich)\b",
+    re.IGNORECASE,
+)
+_UNSURE_RX = re.compile(
+    r"\b(?:not sure|unsure|don't know|do not know|dont know|maybe|perhaps|wei\u00df nicht|weiss nicht|"
+    r"nicht sicher|vielleicht)\b",
+    re.IGNORECASE,
+)
+CONSENT_RETRY = ("Sorry, I need a clear answer before we start. Is it okay that this call is recorded and "
+                 "transcribed for our HR team? Please say yes or no.")
+NO_CONSENT_GOODBYE = "No problem, we will not continue the call. Thank you for your time. Goodbye!"
+
+
+def consent_answer(text: str) -> str:
+    """"no", "yes" or "unclear". Any refusal wins over a yes in the same answer."""
+    clean = (text or "").strip().lower()
+    if _DECLINE_RX.search(clean):
+        return "no"
+    if _UNSURE_RX.search(clean):
+        return "unclear"
+    if _AGREE_RX.search(clean):
+        return "yes"
+    return "unclear"
 
 
 class TextProvider:
@@ -66,6 +100,7 @@ class ScriptedInterviewer:
         self.engine = engine
         self.items = engine.questions_in_order()
         self.idx = -1  # -1 = waiting for consent
+        self.consent_asks = 1
 
     async def start(self) -> str:
         return f"{self.engine.plan.opening} {self.engine.plan.consent_question}"
@@ -73,9 +108,14 @@ class ScriptedInterviewer:
     async def reply(self, text: str) -> str:
         e = self.engine
         if self.idx == -1:
-            if text.strip().lower().strip(".! ") in NEGATIVE:
+            answer = consent_answer(text)
+            if answer == "unclear" and self.consent_asks < 2:
+                self.consent_asks += 1
+                return CONSENT_RETRY
+            if answer != "yes":
+                # A refusal, or no clear yes after asking twice: nothing is recorded as an answer.
                 e.handle_tool("end_interview", {"reason": "no_consent"})
-                return "No problem, thank you for your time. Goodbye!"
+                return NO_CONSENT_GOODBYE
         else:
             q = self.items[self.idx]
             e.handle_tool("save_answer", {"question_id": q["id"], "summary": text[:300], "quote": text,

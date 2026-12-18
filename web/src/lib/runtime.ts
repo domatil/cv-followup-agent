@@ -576,7 +576,11 @@ export function recordDecision(
 
   if (input.sendCommunication !== false) {
     const templateId =
-      input.decision === "invite" ? "invite_interview" : "reject_screening";
+      input.decision === "invite"
+        ? "invite_interview"
+        : input.decision === "pool"
+          ? "pool_notice"
+          : "reject_screening";
     sendCommunication(current.id, templateId, decidedBy);
   }
 

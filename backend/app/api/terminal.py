@@ -51,6 +51,13 @@ COMM_TEMPLATES = {
         "subject": "Ihre Bewerbung - {{job}}",
         "body": "Guten Tag {{name}},\n\nvielen Dank für Ihre Bewerbung. Wir gehen diesmal nicht weiter.\n\nMit freundlichen Grüßen\nHR",
     },
+    "pool_notice": {
+        "subject": "Ihre Bewerbung - {{job}}",
+        "body": "Guten Tag {{name}},\n\nvielen Dank für Ihre Bewerbung als {{job}}. Wir würden Ihre Unterlagen gerne "
+                "in unserem Talentpool behalten und uns melden, wenn sich eine neue Möglichkeit ergibt. Wenn Sie das "
+                "nicht möchten, antworten Sie bitte kurz auf diese Nachricht, dann löschen wir Ihre Daten.\n\n"
+                "Mit freundlichen Grüßen\nHR",
+    },
     "call_invite": {
         "subject": "Kurze Rückfragen zu Ihrer Bewerbung - {{job}}",
         "body": "(built per call, see call_invitation)",
@@ -366,7 +373,8 @@ def decide(candidate_id: str, body: DecideIn, s: Session = Depends(get_session))
     s.commit()
     s.refresh(cand)
     if body.sendCommunication is not False:
-        template_id = "invite_interview" if body.decision == "invite" else "reject_screening"
+        template_id = {"invite": "invite_interview", "reject": "reject_screening",
+                       "pool": "pool_notice"}[body.decision]
         _store_message(s, cand, template_id)
     return candidate_out(s, cand)
 

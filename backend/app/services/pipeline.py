@@ -311,7 +311,13 @@ def call_ended(session: Session, call: Call, transcript: list[TranscriptTurn], r
     call.end_reason = reason
     call.langfuse_trace_url = trace_url or call.langfuse_trace_url
     candidate_spoke = any(t.speaker == "candidate" for t in transcript)
-    if not candidate_spoke:
+    if reason == "no_consent":
+        # No interview took place and no profile will be built. HR sees the case on hold, not as a running call.
+        _touch(cand, Status.CALL_SENT)
+        cand.terminal_status = "ON_HOLD"
+        record_event(session, cand.id, "call.consent_declined", {"callId": str(call.id)},
+                     actor_type="agent", actor_id="call")
+    elif not candidate_spoke:
         _touch(cand, Status.CALL_SENT)  # nothing happened, link stays valid for a retry
     else:
         _touch(cand, Status.COMPLETED)

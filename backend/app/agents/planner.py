@@ -23,8 +23,10 @@ CLOSING = ("Thank you, that was everything. Our HR team will look at your CV tog
 
 @observe(name="planner")
 def plan_interview(job: JobParsed, cv: CVProfile, company: str) -> InterviewPlan:
+    key = fixtures.plan_key_for_cv(cv.candidate.full_name, cv.candidate.email,
+                                   [e.company for e in cv.experience if e.company])
+
     def mock() -> PlannerOutput:
-        key = fixtures.slugify(cv.candidate.full_name)
         data = fixtures.load("plan", key)
         if not data:
             raise RuntimeError(f"Needs preprocessing: python -m tools.agent_task plan {key}")
@@ -35,7 +37,7 @@ def plan_interview(job: JobParsed, cv: CVProfile, company: str) -> InterviewPlan
         f"CV profile:\n{cv.model_dump_json(indent=1)}"
     )
     prepared_by = "grok_build"
-    if fixtures.load("plan", fixtures.slugify(cv.candidate.full_name)) is None:
+    if key is None:
         # No precomputed plan: questions from gaps, contradictions, vague claims and must requirements.
         from . import llm_api
         from .rule_planner import plan_by_rules

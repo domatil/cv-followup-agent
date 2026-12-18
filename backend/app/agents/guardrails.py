@@ -1,12 +1,11 @@
 """Deterministic guardrails around the LLM agents.
 
 1. Planner: drop questions that touch protected topics (EN + DE keyword filter).
-2. Profile builder: drop quotes that cannot be found in the transcript.
+2. Profile builder: drop quotes that are not verbatim in a candidate turn of the transcript.
 3. Profile builder: flag evaluative wording in facts (no scoring, no judgement).
 """
 import re
-
-from rapidfuzz import fuzz
+import unicodedata
 
 from ..schemas.plan import InterviewPlan
 from ..schemas.profile import EnrichedProfile, Quote
@@ -74,19 +73,36 @@ def filter_plan(plan: InterviewPlan) -> InterviewPlan:
     return plan
 
 
-def _match_quote(quote: Quote, turns: list[TranscriptTurn], threshold: int = 85) -> Quote | None:
+def _words(text: str) -> list[str]:
+    """Words of a text, case and punctuation ignored, so only the wording counts."""
+    folded = unicodedata.normalize("NFKC", text or "").lower().replace("\u2019", "'")
+    return re.findall(r"[\w']+", folded)
+
+
+def quote_in_turn(quote: str, turn_text: str) -> bool:
+    """True when the quote is the candidate's own words: a verbatim run of words inside one turn.
+
+    Case and punctuation do not matter. A short turn such as "Yes" never verifies a longer quote.
+    """
+    q, t = _words(quote), _words(turn_text)
+    if not q or len(q) > len(t):
+        return False
+    return any(t[i:i + len(q)] == q for i in range(len(t) - len(q) + 1))
+
+
+def _match_quote(quote: Quote, turns: list[TranscriptTurn]) -> Quote | None:
     candidate_turns = [t for t in turns if t.speaker == "candidate"]
     by_id = {t.turn_id: t for t in candidate_turns}
-    if quote.turn_id in by_id and fuzz.partial_ratio(quote.text.lower(), by_id[quote.turn_id].text.lower()) >= threshold:
+    if quote.turn_id in by_id and quote_in_turn(quote.text, by_id[quote.turn_id].text):
         return quote
-    best = max(candidate_turns, key=lambda t: fuzz.partial_ratio(quote.text.lower(), t.text.lower()), default=None)
-    if best and fuzz.partial_ratio(quote.text.lower(), best.text.lower()) >= threshold:
-        return Quote(text=quote.text, turn_id=best.turn_id)
+    for turn in candidate_turns:
+        if quote_in_turn(quote.text, turn.text):
+            return Quote(text=quote.text, turn_id=turn.turn_id)
     return None
 
 
 def verify_quotes(profile: EnrichedProfile, turns: list[TranscriptTurn]) -> tuple[EnrichedProfile, list[dict]]:
-    """Drop every quote that is not (fuzzy) present in a candidate turn; fix wrong turn ids."""
+    """Drop every quote that is not verbatim in a candidate turn; fix wrong turn ids."""
     dropped: list[dict] = []
 
     def clean(quotes: list[Quote], where: str) -> list[Quote]:

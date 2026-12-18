@@ -379,6 +379,12 @@ export const COMM_TEMPLATES = [
     body: "Guten Tag {{name}},\n\nvielen Dank für Ihre Bewerbung. Wir gehen diesmal nicht weiter.\n\nMit freundlichen Grüßen\nHR",
   },
   {
+    id: "pool_notice",
+    label: "Talentpool",
+    subject: "Ihre Bewerbung - {{job}}",
+    body: "Guten Tag {{name}},\n\nvielen Dank für Ihre Bewerbung als {{job}}. Wir würden Ihre Unterlagen gerne in unserem Talentpool behalten und uns melden, wenn sich eine neue Möglichkeit ergibt. Wenn Sie das nicht möchten, antworten Sie bitte kurz auf diese Nachricht, dann löschen wir Ihre Daten.\n\nMit freundlichen Grüßen\nHR",
+  },
+  {
     id: "offer_sent",
     label: "Angebot",
     subject: "Angebot - {{job}}",
