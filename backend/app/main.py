@@ -14,7 +14,7 @@ from .config import ROOT, get_settings
 from .db import get_session, init_db
 from .db import engine as db_engine
 from .models import Answer, Call, Candidate, Decision, Job
-from .services import pipeline
+from .services import cv_update, pipeline
 from .voice.base import get_provider
 from .voice.session import CallEngine
 
@@ -154,6 +154,26 @@ def candidate_pdf(cid: int, s: Session = Depends(get_session)):
     return FileResponse(c.cv_pdf_path, media_type="application/pdf")
 
 
+@app.get("/candidates/{cid}/cv_updated.pdf")
+def candidate_cv_updated_pdf(cid: int, s: Session = Depends(get_session)):
+    path = cv_update.updated_cv_path(cid)
+    if not path.exists():
+        raise HTTPException(404, "no updated CV yet")
+    return FileResponse(path, media_type="application/pdf", filename=f"cv_updated_candidate{cid}.pdf")
+
+
+@app.post("/candidates/{cid}/rebuild_cv")
+def rebuild_cv(cid: int, s: Session = Depends(get_session)):
+    call = s.exec(select(Call).where(Call.candidate_id == cid, Call.status == "ENDED").order_by(Call.id.desc())).first()
+    if not call:
+        raise HTTPException(400, "no finished call")
+    try:
+        path = cv_update.build_updated_cv(s, call.id)
+    except cv_update.CvMismatch as e:
+        raise HTTPException(409, str(e)) from e
+    return {"ok": path is not None}
+
+
 @app.post("/candidates/{cid}/replan")
 def replan(cid: int, s: Session = Depends(get_session)):
     return pipeline.replan(s, cid)
@@ -208,7 +228,39 @@ def call_info(token: str, s: Session = Depends(get_session)):
     job = s.get(Job, cand.job_id)
     provider = get_provider(call.provider)
     return {"company": job.company, "job_title": job.title, "candidate_first_name": cand.name.split(" ")[0],
+            "candidate_name": cand.name,
             "status": call.status, "provider": provider.name, "audio": provider.audio}
+
+
+@app.get("/call/{token}/cv.pdf")
+def call_cv_pdf(token: str, s: Session = Depends(get_session)):
+    """The candidate's own CV, shown on the call page next to the conversation."""
+    call = _call_by_token(s, token)
+    cand = s.get(Candidate, call.candidate_id)
+    try:
+        path = cv_update.verify_cv_file(cand)  # never show a CV that is not this candidate's
+    except cv_update.CvMismatch as e:
+        raise HTTPException(409, str(e)) from e
+    return FileResponse(path, media_type="application/pdf", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/call/{token}/highlights")
+def call_highlights(token: str, s: Session = Depends(get_session)):
+    """All highlight events of this call. The call page uses them to check that the marked passage matches
+    the question Percept-1 is actually asking, and corrects it if not."""
+    call = _call_by_token(s, token)
+    engine = CallEngine(call.id)
+    return [engine.highlight_event(q.id) for q in engine.plan.questions]
+
+
+@app.get("/call/{token}/cv_updated.pdf")
+def call_cv_updated_pdf(token: str, s: Session = Depends(get_session)):
+    """The CV with the additions from this call (bold, shaded). 404 until the call has ended."""
+    call = _call_by_token(s, token)
+    path = cv_update.updated_cv_path(call.candidate_id)
+    if call.status != "ENDED" or not path.exists():
+        raise HTTPException(404, "not ready")
+    return FileResponse(path, media_type="application/pdf", headers={"Cache-Control": "no-store"})
 
 
 @app.websocket("/ws/call/{token}")
