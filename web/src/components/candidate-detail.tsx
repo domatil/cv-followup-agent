@@ -3,6 +3,7 @@
 import { CallInvitationNotice } from "@/components/call-invitation";
 import { CvAnalysisSection, NoProfileNotice } from "@/components/cv-analysis";
 import Link from "next/link";
+import { FileText, Phone } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import {
@@ -459,7 +460,7 @@ export function CandidateDetail({ id }: { id: string }) {
               {candidate.startDate ? ` · Start ${candidate.startDate}` : ""}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {candidate.status === "INCOMPLETE" ? (
               <Button disabled={busy === "complete"} onClick={() => onComplete(candidate)}>
                 {busy === "complete" ? "…" : "Dokumente vollständig"}
@@ -484,25 +485,28 @@ export function CandidateDetail({ id }: { id: string }) {
                 href={`/candidates/${candidate.id}/cv.pdf`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn(buttonVariants({ variant: "secondary" }), "inline-flex min-h-11 items-center")}
+                className={cn(buttonVariants({ variant: "outline" }), "inline-flex h-9 items-center gap-2 px-4 text-[12px]")}
               >
-                Lebenslauf öffnen
+                <FileText size={14} strokeWidth={1.5} aria-hidden="true" />
+                PDF öffnen ↗
               </a>
             ) : null}
             {candidate.status === "PLANNED" || candidate.status === "CALL_READY" ? (
               <Button
-                variant="secondary"
+                variant={candidate.callBlocker ? "outline" : "default"}
+                className="h-9 gap-2 px-4 text-[12px]"
                 disabled={busy === "call" || Boolean(candidate.callBlocker)}
                 title={candidate.callBlocker ?? undefined}
                 onClick={() => onCall(candidate)}
               >
+                <Phone size={14} strokeWidth={1.5} aria-hidden="true" />
                 {busy === "call" ? "…" : candidate.callBlocker ? `Kein Anruf: ${candidate.callBlocker}` : "Anruf-Link erstellen"}
               </Button>
             ) : null}
             {candidate.status === "PROFILE_READY" ? (
               <a
                 href="#decide"
-                className={cn(buttonVariants(), "inline-flex min-h-11 items-center")}
+                className={cn(buttonVariants(), "inline-flex h-9 items-center px-4 text-[12px]")}
               >
                 Entscheiden
               </a>
