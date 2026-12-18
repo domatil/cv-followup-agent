@@ -20,8 +20,8 @@ fact-only profile with the candidate's own quotes and decides (invite, reject, p
 | Backup UI | Streamlit | `frontend/` |
 
 Next.js proxies `/terminal`, `/call`, `/static`, `/ws` and a few more paths to FastAPI, so the browser only talks to
-port 4317. The app calls **no LLM API**. CV and job analysis is precomputed into `fixtures/` (by Grok Build at
-build time).
+port 4317. By default the app calls **no LLM API**: the demo documents are precomputed into `fixtures/` by Grok Build,
+everything else is read by rules. An AI API is optional (section 10b).
 
 ## Hard rules (never break them)
 
@@ -69,6 +69,8 @@ Always call the venv binaries directly (`.venv/bin/python`, `.venv/bin/pip`). Do
 PATH. If `.venv/bin/pip` reports a Python other than 3.12, the venv is broken: recreate it with
 `python3.12 -m venv --clear .venv` and install again.
 
+Windows (Git Bash): use `.venv/Scripts/python` and `.venv/Scripts/pip` instead of `.venv/bin/...`.
+
 `.env` defaults are enough for everything except the live Percept-1 call:
 
 | Key | Needed for | Default |
@@ -76,6 +78,7 @@ PATH. If `.venv/bin/pip` reports a Python other than 3.12, the venv is broken: r
 | `VOICE_PROVIDER` | `text` = browser call, `mazed` = Percept-1 | `text` |
 | `PUBLIC_BASE_URL` | call links in emails and UI | `http://localhost:4317` |
 | `MAZED_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Percept-1 only | empty |
+| `ANALYSIS_API_KEY`, `ANALYSIS_BASE_URL`, `ANALYSIS_MODEL` | optional AI analysis of CVs and plans (section 10b) | empty (rules) |
 | `LANGFUSE_*` | tracing only | empty (tracing off) |
 
 To check which keys are set without printing them:
@@ -88,7 +91,7 @@ for k in VOICE_PROVIDER MAZED_API_KEY LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SE
 ## 3. Verify the code before running it
 
 ```bash
-.venv/bin/python -m pytest -q tests      # all tests must pass (about 40)
+.venv/bin/python -m pytest -q tests      # all tests must pass (about 50)
 .venv/bin/python -m tools.validate       # fixtures, plan limits, demo texts: must end with "OK"
 ```
 
@@ -193,7 +196,7 @@ scripts/         dev.sh, stop.sh
 Statuses: backend `NEW -> PLANNED -> CALL_SENT -> IN_CALL -> COMPLETED -> PROFILE_READY -> HR_DECIDED`; the UI shows
 the finer Terminal stages (INCOMPLETE, ON_HOLD, CALL_READY, INVITED, INTERVIEW_*, OFFER_*, HIRED, WITHDRAWN).
 
-## 10. Adding a new CV or job (no LLM API)
+## 10. Adding a new CV or job
 
 New applications are analysed automatically by the **intake agent** (`pipeline.analyze_pending`): on upload, on
 API start, after `seed`, via the "Wartende analysieren" button or:
@@ -204,8 +207,11 @@ API start, after `seed`, via the "Wartende analysieren" button or:
 
 It uses Grok Build's precomputed analysis when a fixture exists, otherwise the rule-based CV reader
 (`agents/rule_cv.py`) and planner (`agents/rule_planner.py`). Candidates without a CV get a prepared email asking
-for it. Only scanned PDFs without a text layer still need Grok Build:
+for it. Only scanned PDFs without a text layer still need Grok Build.
 
+Fixtures are used only for the exact demo documents: a CV matches a fixture only when the fixture's name is the CV's own name in its first lines and its email and an employer appear too; the job fixture only when title, company and the requirement texts match. Every other posting is read by `agents/rule_job.py`.
+
+For those scanned PDFs:
 
 ```bash
 .venv/bin/python -m tools.agent_task cv seed/cvs/<name>.pdf   # prints a task; you (the agent) write the JSON
@@ -239,7 +245,11 @@ page shows "KI-Agent (API)". Note: CV text is then sent to that provider.
 2. `.venv/bin/python -m tools.validate` must pass.
 3. `POST http://localhost:4317/terminal/candidates/<id>/reload` (or "Neu laden") so the app uses the new analysis.
 
+**Both at once (API key set and an agent working).** The order decides: an agent-written fixture always wins over the API, the API wins over rules. The agent only touches candidates whose analysis is "rules" or missing, so it never overwrites an API analysis. If the API fails for a candidate, it falls back to rules and the agent can redo it.
 
+## 11. Definition of Done
+
+A change is done when all of this is true:
 
 1. `.venv/bin/python -m pytest -q tests` passes. Add a test that checks real content through `/terminal/...`, not
    only status codes. Extend `out["empty"]` in `tests/test_demo_data.py` when you add a page or field.

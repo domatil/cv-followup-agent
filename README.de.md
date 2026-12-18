@@ -39,7 +39,7 @@ Jede Personalentscheidung bleibt bei einem Menschen.
 
 ## Schnellstart
 
-Sie brauchen Python 3 sowie Node.js mit npm. Alle Befehle laufen im Hauptordner des Repositorys.
+Sie brauchen Python 3.12 sowie Node.js ab 20.9 mit npm. Alle Befehle laufen im Hauptordner des Repositorys.
 
 **1. Einmal einrichten**
 
@@ -72,7 +72,7 @@ Drücken Sie Strg+C im selben Terminalfenster. Laufen danach noch Prozesse, been
 
 ## Einstellungen
 
-Beide Werte stehen in `.env`.
+Alle Werte stehen in `.env`. Schlüssel gehören nur in `.env`: Eine Person trägt sie ein, sie werden nie committet.
 
 | Variable | Wert | Bedeutung |
 |---|---|---|
@@ -80,13 +80,42 @@ Beide Werte stehen in `.env`.
 | `VOICE_PROVIDER` | `text` | Gespräch im Browser per Sprache oder Tippen. Kein Sprachdienst nötig. |
 | `VOICE_PROVIDER` | `mazed` | Gespräch über Percept-1 via LiveKit. `scripts/dev.sh` startet dann zusätzlich den LiveKit-Worker. |
 
+| `MAZED_API_KEY` | Schlüssel | Nur für `VOICE_PROVIDER=mazed`, den Live-Anruf mit Percept-1. |
+| `LIVEKIT_URL` | URL | Nur für `VOICE_PROVIDER=mazed`. |
+| `LIVEKIT_API_KEY` | Schlüssel | Nur für `VOICE_PROVIDER=mazed`. |
+| `LIVEKIT_API_SECRET` | Geheimnis | Nur für `VOICE_PROVIDER=mazed`. |
+| `ANALYSIS_API_KEY` | Schlüssel | Optional. KI-Analyse von Lebensläufen und Fragenplänen. Leer bedeutet regelbasierte Analyse. |
+| `ANALYSIS_BASE_URL` | URL | Optional. OpenAI-kompatible Adresse für die KI-Analyse. |
+| `ANALYSIS_MODEL` | Modellname | Optional. Modell für die KI-Analyse. |
+
 In beiden Fällen lädt die Anrufseite von `http://localhost:4317/call/<token>`.
+
+## KI-Analyse: API oder Coding-Agent
+
+Reihenfolge bei jeder Bewerbung: die vorberechnete Grok-Build-Fixture (nur für genau die Demo-Dokumente), dann die KI-API, wenn ein Schlüssel gesetzt ist, dann Regeln.
+
+**Option A: API.** Tragen Sie einen OpenAI-kompatiblen Schlüssel in `.env` ein, zum Beispiel:
+
+```
+ANALYSIS_API_KEY=...
+ANALYSIS_BASE_URL=https://api.x.ai/v1
+ANALYSIS_MODEL=grok-4
+```
+
+Starten Sie `scripts/dev.sh` neu. Bei API-Fehlern greifen die Regeln, die Schutzregeln laufen bei jedem Ergebnis, und die Bewerberseite zeigt „KI-Agent (API)“. Hinweis: Der Lebenslauftext wird dann an diesen Anbieter gesendet.
+
+**Option B: Coding-Agent (Claude Code, Grok Build).** Kein Schlüssel in der App. Öffnen Sie das Repository und bitten Sie den Agenten: „Follow AGENTS.md section 10b B“. Er schreibt die Analysedateien mit `python -m tools.agent_task`, prüft sie mit `python -m tools.validate` und lädt die Bewerbung neu.
+
+**Beides zugleich.** Dateien des Agenten haben Vorrang vor der API, die API hat Vorrang vor den Regeln. Der Agent bearbeitet nur Bewerbungen, die per Regeln oder noch gar nicht analysiert wurden, und überschreibt daher nie ein API-Ergebnis.
 
 ## Tests
 
 ```bash
 .venv/bin/python -m pytest -q tests
+.venv/bin/python -m tools.validate
 ```
+
+`tools.validate` muss mit „OK“ enden.
 
 ## Streamlit als Ersatzoberfläche
 

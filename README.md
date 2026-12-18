@@ -39,7 +39,7 @@ Every hiring decision stays with a human.
 
 ## Quick start
 
-You need Python 3 and Node.js with npm. Run every command from the repository root.
+You need Python 3.12 and Node.js 20.9 or newer with npm. Run every command from the repository root.
 
 **1. Set up once**
 
@@ -72,7 +72,7 @@ Press Ctrl+C in the same terminal. If processes are still running, `scripts/stop
 
 ## Configuration
 
-Both settings live in `.env`.
+All settings live in `.env`. Keys go only into `.env`: a person enters them, and they are never committed.
 
 | Variable | Value | Meaning |
 |---|---|---|
@@ -80,13 +80,42 @@ Both settings live in `.env`.
 | `VOICE_PROVIDER` | `text` | Call in the browser by speech or typing. No voice service needed. |
 | `VOICE_PROVIDER` | `mazed` | Call through Percept-1 via LiveKit. `scripts/dev.sh` then also starts the LiveKit worker. |
 
+| `MAZED_API_KEY` | key | Needed only for `VOICE_PROVIDER=mazed`, the live Percept-1 call. |
+| `LIVEKIT_URL` | URL | Needed only for `VOICE_PROVIDER=mazed`. |
+| `LIVEKIT_API_KEY` | key | Needed only for `VOICE_PROVIDER=mazed`. |
+| `LIVEKIT_API_SECRET` | secret | Needed only for `VOICE_PROVIDER=mazed`. |
+| `ANALYSIS_API_KEY` | key | Optional. AI analysis of CVs and question plans. Empty means rule-based analysis. |
+| `ANALYSIS_BASE_URL` | URL | Optional. OpenAI-compatible endpoint for the AI analysis. |
+| `ANALYSIS_MODEL` | model name | Optional. Model used for the AI analysis. |
+
 With either provider, the call page loads from `http://localhost:4317/call/<token>`.
+
+## AI analysis: API or coding agent
+
+Order for every application: the precomputed Grok Build fixture (only the exact demo documents), then the AI API if a key is set, then rules.
+
+**Option A: API.** Put an OpenAI-compatible key into `.env`, for example:
+
+```
+ANALYSIS_API_KEY=...
+ANALYSIS_BASE_URL=https://api.x.ai/v1
+ANALYSIS_MODEL=grok-4
+```
+
+Restart `scripts/dev.sh`. API errors fall back to rules, guardrails run on every result, and the candidate page shows "KI-Agent (API)". Note: the CV text is then sent to that provider.
+
+**Option B: coding agent (Claude Code, Grok Build).** No key in the app. Open the repository and ask the agent to "Follow AGENTS.md section 10b B". It writes the analysis files with `python -m tools.agent_task`, checks them with `python -m tools.validate` and reloads the candidate.
+
+**Both at once.** Agent files win over the API, and the API wins over rules. The agent only redoes candidates that were analysed by rules or not at all, so it never overwrites an API result.
 
 ## Tests
 
 ```bash
 .venv/bin/python -m pytest -q tests
+.venv/bin/python -m tools.validate
 ```
+
+`tools.validate` must end with "OK".
 
 ## Streamlit backup UI
 
