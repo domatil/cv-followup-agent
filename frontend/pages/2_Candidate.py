@@ -40,6 +40,8 @@ left, right = st.columns(2, gap="large")
 with left:
     st.subheader("CV")
     st.link_button("Open PDF", f"{API}/candidates/{cid}/cv.pdf")
+    if d["candidate"]["status"] in ("COMPLETED", "PROFILE_READY", "HR_DECIDED"):
+        st.link_button("Updated CV (additions from the call shaded)", f"{API}/candidates/{cid}/cv_updated.pdf")
     for e in cv.get("experience", []):
         st.markdown(f"**{e['role']}**, {e['company']}  \n:gray[{e['start'] or '?'} to {e['end'] or '?'}]  \n{e['description']}")
     for g in cv.get("gaps", []):
