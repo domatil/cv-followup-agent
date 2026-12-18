@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -8,6 +9,7 @@ from sqlmodel import Session, select
 
 from .api.admin import router as admin_router
 from .api.livekit import router as livekit_router
+from .api.terminal import router as terminal_router
 from .config import ROOT, get_settings
 from .db import get_session, init_db
 from .db import engine as db_engine
@@ -21,6 +23,14 @@ settings = get_settings()
 app = FastAPI(title="CV Follow-Up Agent")
 app.include_router(admin_router)
 app.include_router(livekit_router)
+app.include_router(terminal_router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:4317", "http://localhost:4317"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 STATIC = ROOT / "backend" / "app" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

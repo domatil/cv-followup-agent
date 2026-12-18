@@ -14,6 +14,7 @@ from ..schemas.cv import CVProfile
 from ..schemas.job import JobParsed
 from ..schemas.plan import InterviewPlan
 from ..schemas.voice import TranscriptTurn
+from .activity import record_event
 from .pdf import bytes_to_text
 from .status import MAX_RETRIES, Status, check_transition
 
@@ -25,6 +26,14 @@ UPLOADS = ROOT / "data" / "uploads"
 def _touch(c: Candidate, status: Status) -> None:
     c.status = check_transition(c.status, status).value
     c.updated_at = datetime.now(timezone.utc)
+
+
+def _unique_slug(session: Session, cand: Candidate, name: str) -> str:
+    base = fixtures.slugify(name) or f"cand_{cand.id}"
+    taken = session.exec(select(Candidate).where(Candidate.slug == base)).first()
+    if taken and taken.id != cand.id:
+        return f"{base}_{cand.id}"
+    return base
 
 
 # ---------- jobs ----------
@@ -88,8 +97,13 @@ def _save_plan(session: Session, cand: Candidate, cv: CVProfile, plan: Interview
     cand.name = cv.candidate.full_name
     cand.email = cv.candidate.email
     cand.phone = cv.candidate.phone
+    cand.slug = _unique_slug(session, cand, cv.candidate.full_name)
     cand.langfuse_trace_url = url
+    if cand.terminal_status in {"INCOMPLETE", "ON_HOLD"}:
+        cand.terminal_status = None
     session.add(InterviewPlanRow(candidate_id=cand.id, plan_json=plan.model_dump(), langfuse_trace_url=url))
+    record_event(session, cand.id, "plan.published", {"questionCount": len(plan.questions)},
+                 actor_type="system", actor_id="planner")
     _touch(cand, Status.PLANNED)
     session.add(cand)
     session.commit()
@@ -105,7 +119,7 @@ def add_candidate(session: Session, job_id: int, pdf_bytes: bytes, filename: str
     job = session.get(Job, job_id)
     if not job:
         raise ValueError("job not found")
-    cand = Candidate(job_id=job_id)
+    cand = Candidate(job_id=job_id, source="CV upload", cv_file_name=Path(filename).name)
     session.add(cand)
     session.commit()
     session.refresh(cand)
@@ -114,13 +128,22 @@ def add_candidate(session: Session, job_id: int, pdf_bytes: bytes, filename: str
     path.write_bytes(pdf_bytes)
     cand.cv_pdf_path = str(path)
     cand.cv_text = bytes_to_text(pdf_bytes)
+    cand.slug = _unique_slug(session, cand, f"cand {cand.id}")
     session.add(cand)
     session.commit()
 
     if fixtures.key_for_text("cv", cand.cv_text) is None:
+        record_event(session, cand.id, "case.created", {"jobId": str(job_id)},
+                     actor_type="system", actor_id="intake")
+        session.add(cand)
+        session.commit()
         session.refresh(cand)
         return cand
 
+    record_event(session, cand.id, "case.created", {"jobId": str(job_id)},
+                 actor_type="system", actor_id="intake")
+    session.add(cand)
+    session.commit()
     with tracing.trace_attributes(session_id=f"candidate-{cand.id}", trace_name="candidate_intake",
                                   tags=["intake"], metadata={"job_id": job_id}):
         cv, plan, url = _intake(cand.cv_text, JobParsed.model_validate(job.parsed_json), job.company)
@@ -176,10 +199,16 @@ def create_call(session: Session, candidate_id: int) -> Call:
         raise ValueError("candidate has no plan")
     if cand.status == Status.NO_ANSWER and cand.retry_count >= MAX_RETRIES:
         raise ValueError("maximum number of call attempts reached")
+    if cand.terminal_status in {"ON_HOLD", "INCOMPLETE"}:
+        cand.terminal_status = None
     _touch(cand, Status.CALL_SENT)
     call = Call(candidate_id=cand.id, plan_id=plan.id, token=secrets.token_urlsafe(16),
                 provider=settings.voice_provider)
-    session.add_all([cand, call])
+    session.add(call)
+    session.flush()
+    record_event(session, cand.id, "call.session_created", {"callId": str(call.id)},
+                 actor_type="human", actor_id="HR")
+    session.add(cand)
     session.commit()
     session.refresh(call)
     return call
@@ -203,6 +232,8 @@ def call_started(session: Session, call: Call) -> None:
     _touch(cand, Status.IN_CALL)
     call.status = "IN_PROGRESS"
     call.started_at = datetime.now(timezone.utc)
+    record_event(session, cand.id, "call.started", {"callId": str(call.id)},
+                 actor_type="agent", actor_id="call")
     session.add_all([cand, call])
     session.commit()
 
@@ -223,6 +254,8 @@ def call_ended(session: Session, call: Call, transcript: list[TranscriptTurn], r
         _touch(cand, Status.CALL_SENT)  # nothing happened, link stays valid for a retry
     else:
         _touch(cand, Status.COMPLETED)
+    record_event(session, cand.id, "call.ended", {"callId": str(call.id), "reason": reason},
+                 actor_type="agent", actor_id="call")
     session.add_all([cand, call])
     session.commit()
 
@@ -255,7 +288,12 @@ def build_profile_for_call(session: Session, call_id: int) -> EnrichedProfileRow
     row = EnrichedProfileRow(candidate_id=cand.id, call_id=call_id, profile_json=profile.model_dump(),
                              guardrail_report=report, langfuse_trace_url=url)
     _touch(cand, Status.PROFILE_READY)
-    session.add_all([row, cand])
+    session.add(row)
+    session.flush()
+    record_event(session, cand.id, "profile.published",
+                 {"callId": str(call_id), "profileId": str(row.id)},
+                 actor_type="agent", actor_id="profile")
+    session.add(cand)
     session.commit()
     session.refresh(row)
     tracing.flush()
@@ -274,7 +312,10 @@ def decide(session: Session, candidate_id: int, action: str, note: str | None = 
         raise ValueError("action must be invite or reject")
     cand = session.get(Candidate, candidate_id)
     _touch(cand, Status.HR_DECIDED)
+    cand.terminal_status = "INVITED" if action == "invite" else "REJECTED"
     d = Decision(candidate_id=candidate_id, action=action, note=note)
+    record_event(session, candidate_id, "decision.recorded", {"decision": action},
+                 actor_type="human", actor_id="HR")
     session.add_all([d, cand])
     session.commit()
     session.refresh(d)
