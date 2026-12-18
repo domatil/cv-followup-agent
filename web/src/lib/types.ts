@@ -73,11 +73,6 @@ export type Logistics = {
   workFormatNote?: string;
 };
 
-export type VisualEvidence = {
-  description: string;
-  capturedAt?: string;
-};
-
 export type PlanQuestion = {
   id: string;
   text: string;
@@ -86,9 +81,9 @@ export type PlanQuestion = {
     | "requirement"
     | "gap"
     | "vague_claim"
+    | "inconsistency"
     | "logistics"
-    | "language_check"
-    | "show_request";
+    | "language_check";
   requirementId?: string;
   maxSeconds: number;
 };
@@ -106,7 +101,6 @@ export type CandidateProfile = {
   gapsClarified: { id: string; explanation: string }[];
   differencesFromCv: CvDifference[];
   logistics?: Logistics;
-  visualEvidence: VisualEvidence[];
   openPoints: string[];
   languagesUsedInCall: string[];
   clarifiedFacts?: ClarifiedFact[];
@@ -216,7 +210,6 @@ export type Candidate = {
   preprocessingHint?: string;
   activeCallId?: string | null;
   callUrl?: string | null;
-  snapshotUrl?: string | null;
   langfuseUrl?: string | null;
   duplicateClusterId?: string | null;
   cvFileName?: string;
@@ -302,7 +295,7 @@ export const REJECT_REASON_CODES = [
   { code: "logistics_mismatch", label: "Logistik passt nicht" },
   { code: "cv_inconsistency", label: "Abweichung vom CV ungeklärt" },
   { code: "incomplete_followup", label: "Follow-up unvollständig" },
-  { code: "interview_no_fit", label: "Nach Interview nicht passend" },
+  { code: "interview_outcome", label: "Nach Interview: nicht weiter" },
   { code: "other", label: "Sonstiges" },
 ] as const;
 
@@ -315,26 +308,26 @@ export const INVITE_REASON_CODES = [
 export const POOL_REASON_CODES = [
   { code: "timing", label: "Timing passt nicht" },
   { code: "role_filled", label: "Stelle besetzt / Pause" },
-  { code: "strong_later", label: "Später erneut prüfen" },
+  { code: "review_later", label: "Später erneut prüfen" },
 ] as const;
 
 export const COMM_TEMPLATES = [
   {
     id: "invite_interview",
     label: "Einladung Interview",
-    subject: "Einladung zum Gespräch — {{job}}",
+    subject: "Einladung zum Gespräch - {{job}}",
     body: "Guten Tag {{name}},\n\nwir laden Sie zum Gespräch für {{job}} ein.\n\nMit freundlichen Grüßen\nHR",
   },
   {
     id: "reject_screening",
     label: "Absage nach Sichtung",
-    subject: "Ihre Bewerbung — {{job}}",
+    subject: "Ihre Bewerbung - {{job}}",
     body: "Guten Tag {{name}},\n\nvielen Dank für Ihre Bewerbung. Wir gehen diesmal nicht weiter.\n\nMit freundlichen Grüßen\nHR",
   },
   {
     id: "offer_sent",
     label: "Angebot",
-    subject: "Angebot — {{job}}",
+    subject: "Angebot - {{job}}",
     body: "Guten Tag {{name}},\n\nanbei unser Angebot für {{job}}.\n\nMit freundlichen Grüßen\nHR",
   },
 ] as const;

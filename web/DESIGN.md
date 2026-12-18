@@ -1,4 +1,4 @@
-# Designrichtung — Follow-Up Terminal
+# Designrichtung - Follow-Up Terminal
 
 Vorbild: Dashboard „Collision Risk“ (Schweizer Stil, weiß + Kobaltblau `#1F3FEF`). Pixel-nah übernommen; Funktionen und Sample-Daten bleiben HR.
 
@@ -14,4 +14,4 @@ Vorbild: Dashboard „Collision Risk“ (Schweizer Stil, weiß + Kobaltblau `#1F
 | **Signatur** | Hero 96px/300 · Punkt-Matrix · Trend mit Schraffur-Bändern · blaue Panel-Karte |
 | **Motion** | Count-up 600ms · Matrix spaltenweise 500ms · Panel 240ms · reduced-motion |
 
-Trading-Seiten aus der Vorlage (Chart/Karte/Quant) existieren hier nicht — Bausteine liegen auf Start/Pipeline/Stellen/Eingang/Pool.
+Trading-Seiten aus der Vorlage (Chart/Karte/Quant) existieren hier nicht - Bausteine liegen auf Start/Pipeline/Stellen/Eingang/Pool.

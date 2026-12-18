@@ -230,7 +230,7 @@ export function intakeApplication(payload: IntakePayload): Candidate {
     appliedAt: nowIso(),
     assigneeId: null,
     highlights: payload.incomplete
-      ? ["Unvollständig — Dokumente fehlen"]
+      ? ["Unvollständig - Dokumente fehlen"]
       : ["Neu eingegangen"],
     planQuestions: [],
     preprocessingHint: payload.incomplete
@@ -264,7 +264,7 @@ export function completeIncomplete(id: string): Candidate {
   state.candidates[idx] = {
     ...state.candidates[idx],
     preprocessingHint: `Needs preprocessing: python -m tools.agent_task cv ${state.candidates[idx].cvFileName ?? "upload.pdf"}`,
-    highlights: ["Dokumente ergänzt — bereit zur Vorverarbeitung"],
+    highlights: ["Dokumente ergänzt - bereit zur Vorverarbeitung"],
   };
   return { ...state.candidates[idx] };
 }

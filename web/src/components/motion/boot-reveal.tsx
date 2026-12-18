@@ -23,7 +23,7 @@ function writeBootDone() {
   try {
     sessionStorage.setItem(SESSION_KEY, "1");
   } catch {
-    // Ignore — reveal still completes for this load.
+    // Ignore - reveal still completes for this load.
   }
 }
 

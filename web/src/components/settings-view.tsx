@@ -70,7 +70,7 @@ export function SettingsView() {
             </div>
             <div>
               <dt className="text-xs text-[var(--terminal-muted)]">Seam-Version</dt>
-              <dd>{contractVersion ?? "—"}</dd>
+              <dd>{contractVersion ?? "-"}</dd>
             </div>
           </dl>
           <ol className="list-decimal space-y-1 pl-5 text-sm text-[var(--terminal-muted)]">

@@ -1,4 +1,4 @@
-# Follow-Up Terminal — Product direction
+# Follow-Up Terminal - Product direction
 
 ## One line
 
@@ -30,7 +30,7 @@ Bewerbungseingang → Triage → Sichtung → Follow-up-Klärung → Vorentschei
 | Angebot | Draft → send → accept → hire | Done |
 | Talentpool | Pooled applications | Done |
 | Einstellungen | Reason codes, templates, agent seam | Done |
-| Agent seams | Contract, `/api/contract`, callbacks, env | Ready — see INTEGRATION.md |
+| Agent seams | Contract, `/api/contract`, callbacks, env | Ready - see INTEGRATION.md |
 
 ## Hard rules (always)
 

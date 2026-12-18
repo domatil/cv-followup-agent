@@ -32,7 +32,7 @@ export const CONTRACT_CATALOG = {
     { method: "GET", path: "/candidates/{id}/events", response: "ActivityEvent[]" },
     { method: "GET", path: "/health", response: "{ ok: true }" },
   ],
-  recommendedEndpoints: [
+  optionalEndpoints: [
     { method: "POST", path: "/candidates/{id}/decide", response: "Candidate" },
     { method: "GET", path: "/candidates/{id}/notes", response: "InternalNote[]" },
     { method: "POST", path: "/candidates/{id}/notes", response: "InternalNote" },
@@ -75,7 +75,7 @@ export const CONTRACT_CATALOG = {
     "abandoned",
   ],
   hardRules: [
-    "No fit/score/rating/recommendation fields",
+    "Keine Scores",
     "No tone/emotion analysis",
     "No protected-topic content",
   ],

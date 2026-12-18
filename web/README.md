@@ -2,17 +2,17 @@
 
 HR-Arbeitsplatz für den CV Follow-Up Agent (Grok Build Hackathon Vienna).
 
-Recruiters führen Bewerbungen vom Eingang bis zur Einstellung. Nach dem Follow-up-Anruf sehen sie nur Fakten und Zitate — keine Scores. Menschen entscheiden.
+Recruiters führen Bewerbungen vom Eingang bis zur Einstellung. Nach dem Follow-up-Anruf sehen sie nur Fakten und Zitate - keine Scores. Menschen entscheiden.
 
 ## Ablauf (Sample)
 
-1. **Stellen** — offene Anforderungen mit Requirements-Version  
-2. **Eingang** — Bewerbung manuell erfassen (Duplikat-Hinweis)  
-3. **Pipeline** — Triage, Vorverarbeitung, Anruf-Stub  
-4. **Profil** — Fakten, offene Punkte, Vorentscheid (Einladen / Absagen / Pool)  
-5. **Kommunikation** — E-Mail-Vorlagen als Stub + Audit  
-6. **Interview** — Termin planen, Outcome festhalten  
-7. **Angebot** — Entwurf → senden → Zusage → Einstellung  
+1. **Stellen** - offene Anforderungen mit Requirements-Version  
+2. **Eingang** - Bewerbung manuell erfassen (Duplikat-Hinweis)  
+3. **Pipeline** - Triage, Vorverarbeitung, Anruf-Stub  
+4. **Profil** - Fakten, offene Punkte, Vorentscheid (Einladen / Absagen / Pool)  
+5. **Kommunikation** - E-Mail-Vorlagen als Stub + Audit  
+6. **Interview** - Termin planen, Outcome festhalten  
+7. **Angebot** - Entwurf → senden → Zusage → Einstellung  
 
 ## Run locally
 

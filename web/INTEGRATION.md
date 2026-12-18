@@ -13,7 +13,7 @@ Im Backend-Modus spricht die UI dieselben Pfade wie lokal, nur gegen euren FastA
 
 ## Pflicht-Endpoints (Call-Agent muss liefern)
 
-Typen: `src/lib/types.ts` (Source of Truth). Nicht brechen — erweitern ok.
+Typen: `src/lib/types.ts` (Source of Truth). Nicht brechen - erweitern ok.
 
 | Method | Path | Zweck |
 |--------|------|--------|

@@ -1,7 +1,7 @@
 import { AppShell } from "@/components/app-shell";
 import { ArrowLink } from "@/components/motion/arrow-link";
 
-/** 404-Variante 6: Fallende 4er und 0er — minimal, aktenklar. */
+/** 404-Variante 6: Fallende 4er und 0er - minimal, aktenklar. */
 export default function NotFound() {
   const cascade = Array.from({ length: 14 }, (_, i) => (i % 2 === 0 ? "4" : "0"));
 

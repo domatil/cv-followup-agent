@@ -112,7 +112,7 @@ const sofiaProfile = {
     {
       id: "G1",
       explanation:
-        "2024: Elternzeit und ein sechsmonatiger Freelance-Auftrag für Datenmigration.",
+        "2024: sechsmonatiger Freelance-Auftrag für Datenmigration, danach ein Kurs.",
     },
   ],
   differencesFromCv: [
@@ -132,13 +132,6 @@ const sofiaProfile = {
     hoursPerWeek: 38.5,
     workFormatNote: "Hybrid, two office days in Vienna",
   },
-  visualEvidence: [
-    {
-      description:
-        "Shared screen showed a Jupyter notebook with pandas transforms and a FastAPI route stub named orders.py.",
-      capturedAt: "2026-12-18T14:12:00+01:00",
-    },
-  ],
   openPoints: [
     "SQL / relationale Datenbanken nicht besprochen",
     "Language not checked in the call",
@@ -148,7 +141,7 @@ const sofiaProfile = {
     {
       questionId: "G1",
       questionText: "Gap in 2024",
-      answerText: "Parental leave plus six-month freelance data migration.",
+      answerText: "Six-month freelance data migration, then a course.",
     },
     {
       questionId: "R6",
@@ -176,7 +169,6 @@ export const CANDIDATES: Candidate[] = [
     highlights: [
       "Lücke im Lebenslauf 2024",
       "„4 Jahre Erfahrung“ passt nicht zu den Daten",
-      "Python-Projekt per Screen-Share möglich",
     ],
     planQuestions: [
       {
@@ -202,13 +194,6 @@ export const CANDIDATES: Candidate[] = [
         maxSeconds: 50,
       },
       {
-        id: "S1",
-        text: "If you can, share your screen and show a small piece of that Python project.",
-        language: "en",
-        source: "show_request",
-        maxSeconds: 40,
-      },
-      {
         id: "L1",
         text: "What is the earliest date you could start, and how many hours per week work for you?",
         language: "en",
@@ -218,7 +203,6 @@ export const CANDIDATES: Candidate[] = [
     ],
     activeCallId: null,
     callUrl: null,
-    snapshotUrl: null,
     langfuseUrl: "https://cloud.langfuse.com/project/demo/traces/sofia-sample",
     duplicateClusterId: null,
     cvFileName: "sofia_marin.pdf",
@@ -506,7 +490,7 @@ export const SEED_MESSAGES: CommMessage[] = [
     candidateId: "cand-anna",
     channel: "email",
     templateId: "invite_interview",
-    subject: "Einladung zum Gespräch — Frontend Engineer (React)",
+    subject: "Einladung zum Gespräch - Frontend Engineer (React)",
     body: "Guten Tag Anna Berger,\n\nwir laden Sie zum Gespräch für Frontend Engineer (React) ein.\n\nMit freundlichen Grüßen\nHR",
     status: "sent_stub",
     createdAt: "2026-12-17T15:01:00+01:00",
@@ -517,7 +501,7 @@ export const SEED_MESSAGES: CommMessage[] = [
     candidateId: "cand-mira",
     channel: "email",
     templateId: "offer_sent",
-    subject: "Angebot — Backend Engineer (Python)",
+    subject: "Angebot - Backend Engineer (Python)",
     body: "Guten Tag Mira Novak,\n\nanbei unser Angebot für Backend Engineer (Python).\n\nMit freundlichen Grüßen\nHR",
     status: "sent_stub",
     createdAt: "2026-12-17T16:30:00+01:00",

@@ -437,7 +437,7 @@ export function CandidateDetail({ id }: { id: string }) {
             <p className="text-sm text-[var(--terminal-muted)]">
               {candidate.email}
               {candidate.phone ? ` · ${candidate.phone}` : ""} · {candidate.source}{" "}
-              · {candidate.assigneeId ?? "—"} · {formatAtDate(candidate.updatedAt)}
+              · {candidate.assigneeId ?? "-"} · {formatAtDate(candidate.updatedAt)}
             </p>
             <p className="text-xs text-[var(--terminal-muted)]">
               <Link
@@ -592,7 +592,7 @@ export function CandidateDetail({ id }: { id: string }) {
                   </dl>
                 ) : (
                   <p className="text-sm text-[var(--terminal-muted)]">
-                    Call-ID: {candidate.activeCallId ?? "—"}
+                    Call-ID: {candidate.activeCallId ?? "-"}
                   </p>
                 )}
               </section>
@@ -734,7 +734,7 @@ export function CandidateDetail({ id }: { id: string }) {
                         <dd>
                           {candidate.profile.logistics.earliestStartDate ??
                             candidate.profile.logistics.earliestStartText ??
-                            "—"}
+                            "-"}
                         </dd>
                       </div>
                       <div>
@@ -742,7 +742,7 @@ export function CandidateDetail({ id }: { id: string }) {
                           Stunden
                         </dt>
                         <dd className="tabular-nums">
-                          {candidate.profile.logistics.hoursPerWeek ?? "—"}
+                          {candidate.profile.logistics.hoursPerWeek ?? "-"}
                         </dd>
                       </div>
                       <div className="sm:col-span-2">
@@ -750,7 +750,7 @@ export function CandidateDetail({ id }: { id: string }) {
                           Form
                         </dt>
                         <dd>
-                          {candidate.profile.logistics.workFormatNote ?? "—"}
+                          {candidate.profile.logistics.workFormatNote ?? "-"}
                         </dd>
                       </div>
                     </dl>
@@ -947,7 +947,7 @@ export function CandidateDetail({ id }: { id: string }) {
             <section className="space-y-3">
               <h2 className="text-lg font-semibold">Vorlagen senden (Stub)</h2>
               <p className="text-sm text-[var(--terminal-muted)]">
-                Kein echter Versand — Eintrag im Audit und Nachrichtenverlauf.
+                Kein echter Versand - Eintrag im Audit und Nachrichtenverlauf.
               </p>
               <div className="flex flex-wrap gap-2">
                 {COMM_TEMPLATES.map((t) => (
@@ -1131,7 +1131,7 @@ export function CandidateDetail({ id }: { id: string }) {
                     </div>
                     <div>
                       <dt className="text-xs text-[var(--terminal-muted)]">Start</dt>
-                      <dd>{offer.startDate ?? "—"}</dd>
+                      <dd>{offer.startDate ?? "-"}</dd>
                     </div>
                   </dl>
                   <div className="flex flex-wrap gap-2">

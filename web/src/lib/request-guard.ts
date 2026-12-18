@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
  * Refuse cross-site state-changing requests.
  * Allow Sec-Fetch-Site same-origin or none; refuse other values.
  * When Sec-Fetch-Site is absent, refuse if Origin is missing or "null"
- * (do not compare Origin to Host — proxies rewrite Host).
+ * (do not compare Origin to Host - proxies rewrite Host).
  */
 export function refuseCrossSiteWrite(request: Request): NextResponse | null {
   const site = request.headers.get("sec-fetch-site");

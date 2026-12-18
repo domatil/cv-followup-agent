@@ -52,7 +52,7 @@
 }
 
 :root {
-  /* Collision Risk / Swiss — exact tokens */
+  /* Collision Risk / Swiss - exact tokens */
   --bg: #ffffff;
   --canvas: #f3f3f2;
   --ink: #0a0a0a;
@@ -212,7 +212,7 @@
   }
 }
 
-/* ——— Shell ——— */
+/* --- Shell --- */
 .app-frame {
   min-height: 100dvh;
   display: flex;
@@ -502,7 +502,7 @@
   border-bottom: 1px solid var(--yellow-underline);
 }
 
-/* Status pills — Swiss */
+/* Status pills - Swiss */
 .status-pill {
   border: 1px solid var(--line);
   background: var(--bg);

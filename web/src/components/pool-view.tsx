@@ -43,7 +43,7 @@ export function PoolView() {
                   <div>
                     <p className="font-medium">{c.fullName}</p>
                     <p className="text-xs text-[var(--terminal-muted)]">
-                      {c.roleTitle} · {c.decisionRecord?.reasonCodes.join(", ") ?? "—"} ·{" "}
+                      {c.roleTitle} · {c.decisionRecord?.reasonCodes.join(", ") ?? "-"} ·{" "}
                       {formatAtDate(c.updatedAt)}
                     </p>
                   </div>
