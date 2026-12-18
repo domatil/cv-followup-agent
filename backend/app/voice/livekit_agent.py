@@ -29,6 +29,60 @@ log = logging.getLogger(__name__)
 
 AGENT_NAME = "cv-followup"
 GREETING = "Say the opening line and ask for consent"
+GREETING_RETRY_S = 8.0
+
+
+def greeting_instructions(engine: CallEngine) -> str:
+    """Exact first turn: the plan's opening line, then the consent question."""
+    plan = getattr(engine, "plan", None)
+    opening = getattr(plan, "opening", "") if plan else ""
+    consent = getattr(plan, "consent_question", "") if plan else ""
+    if not opening or not consent:
+        return GREETING
+    return f'Start the call now. Say exactly: "{opening}" Then ask: "{consent}"'
+
+
+def _has_candidate_mic(room: Any, identity: str) -> bool:
+    participant = room.remote_participants.get(identity) if hasattr(room, "remote_participants") else None
+    if participant is None:
+        return False
+    from livekit import rtc
+
+    for pub in getattr(participant, "track_publications", {}).values():
+        if getattr(pub, "kind", None) == rtc.TrackKind.KIND_AUDIO and getattr(pub, "subscribed", False):
+            return True
+    return False
+
+
+async def wait_for_candidate_mic(room: Any, identity: str, timeout: float = 15.0) -> bool:
+    """Wait until the candidate's microphone is subscribed, so the greeting is not lost."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while loop.time() < deadline:
+        if _has_candidate_mic(room, identity):
+            return True
+        await asyncio.sleep(0.2)
+    return False
+
+
+async def greet(session: Any, room: Any, engine: CallEngine, spoke: asyncio.Event) -> None:
+    """Greet once the candidate can hear us. Retry once if the agent stays silent."""
+    if not await wait_for_candidate_mic(room, f"candidate-{engine.candidate_id}"):
+        log.warning("Candidate microphone not seen yet. Greeting anyway.")
+    await asyncio.sleep(1.0)
+    text = greeting_instructions(engine)
+    for attempt in (1, 2):
+        if spoke.is_set():
+            return
+        try:
+            session.generate_reply(instructions=text)
+        except Exception:
+            log.exception("greeting request failed (attempt %s)", attempt)
+        try:
+            await asyncio.wait_for(spoke.wait(), timeout=GREETING_RETRY_S)
+            return
+        except asyncio.TimeoutError:
+            log.warning("No agent speech %.0fs after greeting request (attempt %s)", GREETING_RETRY_S, attempt)
 BROWSER_TOPIC = "cv-followup"
 EndReason = Literal["completed", "candidate_request", "no_consent", "time_limit", "technical_issue", "wrong_person"]
 
@@ -373,6 +427,13 @@ async def run_call(ctx: Any) -> None:
         if chosen:
             engine.finish(chosen)
 
+    agent_spoke = asyncio.Event()
+
+    @session.on("agent_state_changed")
+    def _agent_state(ev: Any) -> None:
+        if str(getattr(ev, "new_state", "")) == "speaking":
+            agent_spoke.set()
+
     pump = asyncio.create_task(publish_browser_events(ctx.room, engine))
 
     async def _stop(_reason: str = "") -> None:
@@ -396,7 +457,7 @@ async def run_call(ctx: Any) -> None:
             room=ctx.room,
             room_options=RoomOptions(audio_input=True, video_input=False),
         )
-        await session.generate_reply(instructions=GREETING)
+        await greet(session, ctx.room, engine, agent_spoke)
     except Exception:
         log.exception("Percept-1 session failed")
         engine.finish("technical_issue")
