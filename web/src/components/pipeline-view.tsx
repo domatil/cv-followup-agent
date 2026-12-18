@@ -1,0 +1,290 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { AppShell } from "@/components/app-shell";
+import { CandidateStatusPill } from "@/components/status-pill";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useCandidates } from "@/hooks/use-candidates";
+import { createCallSession } from "@/lib/backend";
+import { formatAtDate, timeInStageDays } from "@/lib/labels";
+import { upsertCandidate } from "@/lib/store";
+import type { Candidate, CandidateStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+type FilterId =
+  | "all"
+  | "ready"
+  | "needs_call"
+  | "in_call"
+  | "new"
+  | "interview"
+  | "offer"
+  | "decided"
+  | CandidateStatus;
+
+const FILTERS: { id: FilterId; label: string }[] = [
+  { id: "all", label: "Alle" },
+  { id: "new", label: "Eingang" },
+  { id: "ready", label: "Bereit zur Entscheidung" },
+  { id: "needs_call", label: "Anruf offen" },
+  { id: "in_call", label: "Im Anruf" },
+  { id: "interview", label: "Interview" },
+  { id: "offer", label: "Angebot" },
+  { id: "decided", label: "Vorentscheid" },
+];
+
+function matchesFilter(c: Candidate, filter: FilterId): boolean {
+  if (filter === "all") return true;
+  if (filter === "ready") return c.status === "PROFILE_READY";
+  if (filter === "needs_call")
+    return c.status === "PLANNED" || c.status === "CALL_READY";
+  if (filter === "in_call") return c.status === "IN_CALL";
+  if (filter === "new")
+    return c.status === "NEW" || c.status === "INCOMPLETE" || c.status === "ON_HOLD";
+  if (filter === "interview")
+    return (
+      c.status === "INVITED" ||
+      c.status === "INTERVIEW_SCHEDULED" ||
+      c.status === "INTERVIEW_DONE"
+    );
+  if (filter === "offer")
+    return (
+      c.status === "OFFER_DRAFT" ||
+      c.status === "OFFER_SENT" ||
+      c.status === "OFFER_ACCEPTED" ||
+      c.status === "OFFER_DECLINED"
+    );
+  if (filter === "decided")
+    return (
+      c.status === "INVITED" ||
+      c.status === "REJECTED" ||
+      c.status === "POOLED"
+    );
+  return c.status === filter;
+}
+
+function blockerCount(c: Candidate): number {
+  const open = c.profile?.openPoints.length ?? 0;
+  const must = (c.profile?.requirements ?? []).filter(
+    (r) => r.kind === "must" && r.status === "not_discussed",
+  ).length;
+  const diffs = c.profile?.differencesFromCv.length ?? 0;
+  return open + must + (diffs > 0 ? diffs : 0);
+}
+
+export function PipelineView() {
+  const candidates = useCandidates();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const filter = (searchParams.get("filter") as FilterId) || "all";
+  const jobFilter = searchParams.get("job");
+  const [message, setMessage] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const rows = useMemo(
+    () =>
+      candidates.filter(
+        (c) =>
+          matchesFilter(c, filter) && (!jobFilter || c.jobId === jobFilter),
+      ),
+    [candidates, filter, jobFilter],
+  );
+
+  const readyCount = candidates.filter((c) => c.status === "PROFILE_READY").length;
+
+  function setFilter(next: FilterId) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "all") params.delete("filter");
+    else params.set("filter", next);
+    router.replace(`${pathname}?${params.toString()}`);
+  }
+
+  async function onCreateCall(candidate: Candidate) {
+    setBusyId(candidate.id);
+    setMessage(null);
+    setError(null);
+    try {
+      const session = await createCallSession(candidate.id);
+      setMessage(`${candidate.fullName}: ${session.message}`);
+      upsertCandidate({
+        ...candidate,
+        status: "CALL_READY",
+        activeCallId: session.callId,
+        callUrl: session.candidateCallUrl,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Anruf fehlgeschlagen");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <AppShell wide eyebrow={`Sample · ${readyCount} bereit`}>
+      <div className="space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1.5">
+            <h1 className="type-page">Pipeline</h1>
+            <p className="type-micro max-w-2xl">
+              {readyCount} bereit · {candidates.length} gesamt ·{" "}
+              {rows.length} Treffer
+              {jobFilter ? ` · Job gefiltert` : ""} · keine Scores
+            </p>
+          </div>
+          <Link
+            href="/intake"
+            className={cn(buttonVariants(), "inline-flex min-h-11 items-center")}
+          >
+            Bewerbung erfassen
+          </Link>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilter(f.id)}
+              className={`min-h-7 border px-3 text-[12px] transition-colors duration-150 ${
+                filter === f.id
+                  ? "border-[var(--blue)] bg-[var(--blue)] text-[var(--blue-ink)]"
+                  : "border-[var(--line)] bg-[var(--bg)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {message ? (
+          <p role="status" className="border border-[var(--terminal-line)] px-3 py-2 text-sm">
+            {message}
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 text-[12px] text-[var(--ink)]">
+            {error}
+          </p>
+        ) : null}
+
+        {rows.length === 0 ? (
+          <div className="border border-dashed border-[var(--terminal-line)] px-4 py-10 text-center">
+            <p className="text-sm font-medium">Keine Treffer in diesem Filter</p>
+            <button
+              type="button"
+              className="mt-3 text-sm underline"
+              onClick={() => setFilter("all")}
+            >
+              Filter zurücksetzen
+            </button>
+          </div>
+        ) : (
+          <div className="surface-panel overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="text-[var(--terminal-muted)]">
+                    Name
+                  </TableHead>
+                  <TableHead className="text-[var(--terminal-muted)]">
+                    Status
+                  </TableHead>
+                  <TableHead className="hidden text-[var(--terminal-muted)] md:table-cell">
+                    Stelle
+                  </TableHead>
+                  <TableHead className="hidden text-[var(--terminal-muted)] md:table-cell">
+                    Quelle
+                  </TableHead>
+                  <TableHead className="hidden text-right text-[var(--terminal-muted)] lg:table-cell">
+                    Blocker
+                  </TableHead>
+                  <TableHead className="hidden text-right text-[var(--terminal-muted)] lg:table-cell">
+                    In Stage
+                  </TableHead>
+                  <TableHead className="text-right text-[var(--terminal-muted)]">
+                    Aktionen
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="align-top whitespace-normal">
+                      <Link
+                        href={`/candidates/${c.id}`}
+                        className="font-medium underline-offset-4 hover:underline"
+                      >
+                        {c.fullName}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-[var(--terminal-muted)]">
+                        {c.email}
+                      </p>
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <CandidateStatusPill status={c.status} />
+                    </TableCell>
+                    <TableCell className="hidden align-top text-sm text-[var(--terminal-muted)] md:table-cell">
+                      {c.roleTitle}
+                    </TableCell>
+                    <TableCell className="hidden align-top text-sm text-[var(--terminal-muted)] md:table-cell">
+                      {c.source}
+                    </TableCell>
+                    <TableCell className="hidden align-top text-right text-sm tabular lg:table-cell">
+                      {blockerCount(c)}
+                    </TableCell>
+                    <TableCell className="hidden align-top text-right text-sm tabular text-[var(--terminal-muted)] lg:table-cell">
+                      {timeInStageDays(c.updatedAt)}
+                      <span className="mt-1 block text-xs">
+                        {formatAtDate(c.updatedAt)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end">
+                        <Link
+                          href={`/candidates/${c.id}`}
+                          className={cn(
+                            buttonVariants({ variant: "outline", size: "sm" }),
+                            "inline-flex min-h-11 items-center sm:min-h-7",
+                          )}
+                        >
+                          Öffnen
+                        </Link>
+                        {c.status === "PLANNED" || c.status === "CALL_READY" ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={busyId === c.id}
+                            onClick={() => onCreateCall(c)}
+                          >
+                            {busyId === c.id ? "…" : "Anruf-Link"}
+                          </Button>
+                        ) : null}
+                        {c.status === "IN_CALL" ? (
+                          <span className="text-xs text-[var(--terminal-muted)]">
+                            Läuft…
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

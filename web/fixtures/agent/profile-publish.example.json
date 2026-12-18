@@ -1,0 +1,44 @@
+{
+  "candidateId": "cand-jonas",
+  "callId": "call-demo-001",
+  "status": "PROFILE_READY",
+  "profile": {
+    "source": "rules",
+    "version": "profile-jonas-agent-v1",
+    "requirements": [
+      {
+        "id": "R6",
+        "label": "Python in Produktion",
+        "kind": "must",
+        "status": "clarified",
+        "cvNote": "Im CV unklar",
+        "facts": ["FastAPI microservice 2023"],
+        "quotes": [
+          {
+            "text": "I shipped a FastAPI service in 2023.",
+            "turnId": "t8",
+            "source": "call",
+            "sourceLocator": "00:02:10"
+          }
+        ]
+      }
+    ],
+    "gapsClarified": [],
+    "differencesFromCv": [],
+    "logistics": {
+      "earliestStartDate": "2027-03-01",
+      "hoursPerWeek": 38.5,
+      "workFormatNote": "Hybrid Wien"
+    },
+    "visualEvidence": [],
+    "openPoints": ["Deutsch nicht geprüft"],
+    "languagesUsedInCall": ["en"],
+    "clarifiedFacts": [
+      {
+        "questionId": "R6",
+        "questionText": "Python in production?",
+        "answerText": "FastAPI microservice in 2023."
+      }
+    ]
+  }
+}

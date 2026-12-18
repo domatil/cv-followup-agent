@@ -1,0 +1,10 @@
+{
+  "callId": "call-demo-001",
+  "candidateId": "cand-jonas",
+  "status": "in_progress",
+  "message": "Percept-1 connected",
+  "provider": "mazed",
+  "candidateCallUrl": "https://example.livekit.cloud/room/demo",
+  "planProgress": { "current": 2, "total": 5 },
+  "candidateConnected": true
+}

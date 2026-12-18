@@ -1,5 +1,8 @@
 .env
 .venv/
+web/node_modules/
+web/.next/
+web/.env.local
 __pycache__/
 *.pyc
 data/
