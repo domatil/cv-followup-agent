@@ -403,16 +403,17 @@ async def run_call(ctx: Any) -> None:
         ctx.shutdown("technical_issue")
 
 
+async def entrypoint(ctx: Any) -> None:
+    """Job entrypoint. Module level, so the job process can import it (macOS spawns jobs)."""
+    await ctx.connect()
+    await run_call(ctx)
+
+
 def _load_worker():
-    from livekit.agents import AgentServer, JobContext, cli
+    from livekit.agents import AgentServer, cli
 
     server = AgentServer()
-
-    @server.rtc_session(agent_name=AGENT_NAME)
-    async def entrypoint(ctx: JobContext) -> None:
-        await ctx.connect()
-        await run_call(ctx)
-
+    server.rtc_session(agent_name=AGENT_NAME)(entrypoint)
     return server, cli
 
 
