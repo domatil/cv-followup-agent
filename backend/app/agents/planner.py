@@ -37,10 +37,12 @@ def plan_interview(job: JobParsed, cv: CVProfile, company: str) -> InterviewPlan
     prepared_by = "grok_build"
     if fixtures.load("plan", fixtures.slugify(cv.candidate.full_name)) is None:
         # No precomputed plan: questions from gaps, contradictions, vague claims and must requirements.
+        from . import llm_api
         from .rule_planner import plan_by_rules
 
-        out = plan_by_rules(job, cv)
-        prepared_by = "rules"
+        out = llm_api.structured(PROMPT, user, PlannerOutput) if llm_api.enabled() else None
+        prepared_by = "ai_api" if out else "rules"
+        out = out or plan_by_rules(job, cv)
     else:
         out = llm.structured(name="planner", system=PROMPT, user=user, schema=PlannerOutput, mock=mock,
                              temperature=0.3)

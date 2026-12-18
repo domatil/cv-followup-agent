@@ -16,9 +16,11 @@ def parse_cv(cv_text: str) -> CVProfile:
         if not (cv_text or "").strip():
             raise RuntimeError("Needs preprocessing: the PDF has no text layer (scan). "
                                "python -m tools.agent_task cv <path>")
+        from . import llm_api
         from .rule_cv import parse_cv_text
 
-        extraction = parse_cv_text(cv_text)
+        extraction = (llm_api.structured(PROMPT, f"CV text:\n\n{cv_text}", CVExtraction)
+                      if llm_api.enabled() else None) or parse_cv_text(cv_text)
         return CVProfile(**extraction.model_dump(), gaps=find_gaps(extraction))
 
     def mock() -> CVExtraction:

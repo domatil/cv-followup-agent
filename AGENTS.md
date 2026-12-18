@@ -215,7 +215,31 @@ for it. Only scanned PDFs without a text layer still need Grok Build:
 
 Then "Neu laden" on the candidate page (or `POST /terminal/candidates/<id>/reload`).
 
-## 11. Definition of Done for any change
+## 10b. Let an AI agent read CVs and plan questions
+
+Order of analysis for every application: Grok Build fixture, then AI API (if configured), then rules.
+
+**Option A: AI API inside the app.** Put an OpenAI-compatible key into `.env` (the human does this):
+
+```
+ANALYSIS_API_KEY=...            # e.g. xAI Grok
+ANALYSIS_BASE_URL=https://api.x.ai/v1
+ANALYSIS_MODEL=grok-4
+```
+
+Restart `scripts/dev.sh`. New uploads and `tools.analyze_pending` then use the model with the prompts in
+`backend/app/agents/prompts/`; any API error falls back to rules. Guardrails run on every result. The candidate
+page shows "KI-Agent (API)". Note: CV text is then sent to that provider.
+
+**Option B: Claude Code (or another coding agent) as the analyst, no key in the app.** Open the repo and ask:
+"Follow AGENTS.md section 10b B". The agent then, for every candidate whose analysis is "rules" or missing:
+
+1. `.venv/bin/python -m tools.agent_task cv <pdf>` and `... plan <slug>`; read the printed task and write the
+   JSON files it names (a subagent per candidate is fine).
+2. `.venv/bin/python -m tools.validate` must pass.
+3. `POST http://localhost:4317/terminal/candidates/<id>/reload` (or "Neu laden") so the app uses the new analysis.
+
+
 
 1. `.venv/bin/python -m pytest -q tests` passes. Add a test that checks real content through `/terminal/...`, not
    only status codes. Extend `out["empty"]` in `tests/test_demo_data.py` when you add a page or field.

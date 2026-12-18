@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     # The app does not call an LLM API. Grok Build writes fixtures/*.json.
     llm_mode: str = "precomputed"
 
+    # Optional: an OpenAI-compatible API (e.g. xAI Grok) reads CVs and plans questions when no
+    # Grok Build fixture exists. Empty key = rule-based analysis, no LLM call at all.
+    analysis_api_key: str = ""
+    analysis_base_url: str = "https://api.x.ai/v1"
+    analysis_model: str = "grok-4"
+
     voice_provider: str = "text"  # mazed | grok | text
     mazed_api_key: str = ""
     mazed_base_url: str = ""

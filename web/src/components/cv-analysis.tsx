@@ -12,7 +12,7 @@ export function CvAnalysisSection({ analysis, source }: { analysis: CvAnalysis; 
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h2 className="text-lg font-semibold">Lebenslauf-Analyse</h2>
         <p className="text-xs text-[var(--terminal-muted)]">
-          vor dem Anruf · {source === "rules" ? "automatisch per Regeln" : "vorbereitet von Grok Build"} ·{" "}
+          vor dem Anruf · {source === "rules" ? "automatisch per Regeln" : source === "ai_api" ? "KI-Agent (API)" : "vorbereitet von Grok Build"} ·{" "}
           {unclear} offene Stelle{unclear === 1 ? "" : "n"} im CV · keine Bewertung
         </p>
       </div>
