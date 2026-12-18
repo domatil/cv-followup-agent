@@ -43,7 +43,37 @@ const FILTERS: { id: FilterId; label: string }[] = [
   { id: "interview", label: "Interview" },
   { id: "offer", label: "Angebot" },
   { id: "decided", label: "Vorentscheid" },
+  { id: "INVITED", label: "Eingeladen" },
+  { id: "REJECTED", label: "Abgesagt" },
+  { id: "POOLED", label: "Talentpool" },
+  { id: "HIRED", label: "Eingestellt" },
 ];
+
+/** Stage order for sorting by status: from intake to the end of the process. */
+const STAGE_ORDER: CandidateStatus[] = [
+  "NEW", "INCOMPLETE", "ON_HOLD", "PLANNED", "CALL_READY", "IN_CALL", "PROFILE_READY",
+  "INVITED", "INTERVIEW_SCHEDULED", "INTERVIEW_DONE", "OFFER_DRAFT", "OFFER_SENT",
+  "OFFER_ACCEPTED", "HIRED", "POOLED", "OFFER_DECLINED", "REJECTED", "WITHDRAWN",
+];
+
+type SortKey = "name" | "status" | "role" | "source" | "blockers" | "updated";
+
+function compareBy(key: SortKey, a: Candidate, b: Candidate): number {
+  switch (key) {
+    case "name":
+      return a.fullName.localeCompare(b.fullName, "de");
+    case "status":
+      return STAGE_ORDER.indexOf(a.status) - STAGE_ORDER.indexOf(b.status);
+    case "role":
+      return a.roleTitle.localeCompare(b.roleTitle, "de");
+    case "source":
+      return a.source.localeCompare(b.source, "de");
+    case "blockers":
+      return blockerCount(a) - blockerCount(b);
+    case "updated":
+      return a.updatedAt.localeCompare(b.updatedAt);
+  }
+}
 
 function matchesFilter(c: Candidate, filter: FilterId): boolean {
   if (filter === "all") return true;
@@ -91,6 +121,20 @@ export function PipelineView() {
   const searchParams = useSearchParams();
   const filter = (searchParams.get("filter") as FilterId) || "all";
   const jobFilter = searchParams.get("job");
+  const query = (searchParams.get("q") ?? "").trim().toLowerCase();
+  const sinceDays = searchParams.get("since");
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "updated", dir: -1 });
+
+  function toggleSort(key: SortKey) {
+    setSort((prev) =>
+      prev.key === key ? { key, dir: prev.dir === 1 ? -1 : 1 } : { key, dir: key === "updated" ? -1 : 1 },
+    );
+  }
+
+  function sortMark(key: SortKey) {
+    if (sort.key !== key) return <span className="text-[var(--ink-3)]"> ↕</span>;
+    return <span> {sort.dir === 1 ? "↑" : "↓"}</span>;
+  }
   const [message, setMessage] = useState<string | null>(null);
   const [invite, setInvite] = useState<{ name: string; invitation: NonNullable<CallSession["invitation"]> } | null>(null);
   const { panel, setPanel } = useDetailPanel();
@@ -121,12 +165,24 @@ export function PipelineView() {
   const [germanOnly, setGermanOnly] = useState(false);
   const [differsOnly, setDiffersOnly] = useState(false);
 
-  const rows = useMemo(
-    () =>
-      candidates.filter((c) => {
+  const rows = useMemo(() => {
+    let sinceIso: string | null = null;
+    if (sinceDays !== null && sinceDays !== "") {
+      const from = new Date();
+      from.setHours(0, 0, 0, 0);
+      from.setDate(from.getDate() - Number(sinceDays));
+      sinceIso = from.toISOString();
+    }
+    return candidates
+      .filter((c) => {
         if (!matchesFilter(c, filter) || (jobFilter && c.jobId !== jobFilter)) {
           return false;
         }
+        if (query) {
+          const hay = `${c.fullName} ${c.email} ${c.roleTitle} ${c.source}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        if (sinceIso && new Date(c.appliedAt).toISOString() < sinceIso) return false;
         if (startUntil) {
           const start = c.profile?.logistics?.earliestStartDate;
           if (!start || start > startUntil) return false;
@@ -136,9 +192,9 @@ export function PipelineView() {
           return false;
         }
         return true;
-      }),
-    [candidates, filter, jobFilter, startUntil, germanOnly, differsOnly],
-  );
+      })
+      .sort((a, b) => compareBy(sort.key, a, b) * sort.dir || a.fullName.localeCompare(b.fullName, "de"));
+  }, [candidates, filter, jobFilter, query, sinceDays, startUntil, germanOnly, differsOnly, sort]);
 
   const readyCount = candidates.filter((c) => c.status === "PROFILE_READY").length;
 
@@ -176,7 +232,7 @@ export function PipelineView() {
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1.5">
-            <h1 className="type-page">Pipeline</h1>
+            <h1 className="type-page">Bewerbungen</h1>
             <p className="type-micro max-w-2xl">
               {readyCount} bereit · {candidates.length} gesamt ·{" "}
               {rows.length} Treffer
@@ -265,22 +321,40 @@ export function PipelineView() {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="w-[26%] text-[var(--terminal-muted)]">
-                    Name
+                    <button type="button" className="cursor-pointer hover:text-[var(--ink)]" onClick={() => toggleSort("name")} aria-label="Nach Name sortieren">
+                      Name
+                      {sortMark("name")}
+                    </button>
                   </TableHead>
                   <TableHead className="w-[118px] text-[var(--terminal-muted)]">
-                    Status
+                    <button type="button" className="cursor-pointer hover:text-[var(--ink)]" onClick={() => toggleSort("status")} aria-label="Nach Status sortieren">
+                      Status
+                      {sortMark("status")}
+                    </button>
                   </TableHead>
                   <TableHead className="hidden w-[22%] text-[var(--terminal-muted)] md:table-cell">
-                    Stelle
+                    <button type="button" className="cursor-pointer hover:text-[var(--ink)]" onClick={() => toggleSort("role")} aria-label="Nach Stelle sortieren">
+                      Stelle
+                      {sortMark("role")}
+                    </button>
                   </TableHead>
                   <TableHead className="hidden w-[11%] text-[var(--terminal-muted)] md:table-cell">
-                    Quelle
+                    <button type="button" className="cursor-pointer hover:text-[var(--ink)]" onClick={() => toggleSort("source")} aria-label="Nach Quelle sortieren">
+                      Quelle
+                      {sortMark("source")}
+                    </button>
                   </TableHead>
                   <TableHead className="hidden w-[64px] text-right text-[var(--terminal-muted)] lg:table-cell">
-                    Blocker
+                    <button type="button" className="cursor-pointer hover:text-[var(--ink)]" onClick={() => toggleSort("blockers")} aria-label="Nach Blocker sortieren">
+                      Blocker
+                      {sortMark("blockers")}
+                    </button>
                   </TableHead>
                   <TableHead className="hidden w-[96px] text-right text-[var(--terminal-muted)] lg:table-cell">
-                    In Stage
+                    <button type="button" className="cursor-pointer hover:text-[var(--ink)]" onClick={() => toggleSort("updated")} aria-label="Nach In Stage sortieren">
+                      In Stage
+                      {sortMark("updated")}
+                    </button>
                   </TableHead>
                   <TableHead className="w-[176px] text-right text-[var(--terminal-muted)]">
                     Aktionen

@@ -30,7 +30,7 @@ export function TrendChart({
   title,
   points,
   bands = [],
-  seriesTabs = ["Pipeline Ø"],
+  seriesTabs = ["Alle Ø"],
   activeSeries = 0,
   onSeriesChange,
   annotation,
@@ -227,7 +227,7 @@ export function TrendChart({
               body={`${card.point.value} Aktivitäten${
                 card.point.date ? ` · ${card.point.date}` : ""
               }`}
-              linkLabel="Zur Pipeline"
+              linkLabel="Zu den Bewerbungen"
               href="/pipeline"
               onClose={() => setCard(null)}
             />

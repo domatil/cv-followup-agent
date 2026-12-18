@@ -181,7 +181,7 @@ export function CandidateDetail({ id }: { id: string }) {
         <div className="space-y-4">
           <h1 className="text-2xl font-semibold">Kandidat nicht gefunden</h1>
           <Link href="/pipeline" className={cn(buttonVariants(), "inline-flex")}>
-            Zur Pipeline
+            Zu den Bewerbungen
           </Link>
         </div>
       </AppShell>
@@ -418,7 +418,7 @@ export function CandidateDetail({ id }: { id: string }) {
           <div className="space-y-2">
             <div className="flex flex-wrap gap-3 text-sm">
               <Link href="/pipeline" className="underline-offset-4 hover:underline">
-                ← Pipeline
+                ← Bewerbungen
               </Link>
               {neighbors.prevId ? (
                 <Link

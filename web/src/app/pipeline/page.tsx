@@ -6,7 +6,7 @@ export default function PipelinePage() {
     <Suspense
       fallback={
         <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-[var(--terminal-muted)]">
-          Pipeline wird geladen …
+          Bewerbungen werden geladen …
         </div>
       }
     >

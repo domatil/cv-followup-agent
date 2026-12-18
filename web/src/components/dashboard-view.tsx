@@ -200,7 +200,7 @@ export function DashboardView() {
               href="/pipeline"
               className="type-micro mb-3 inline-flex text-[var(--ink-2)] no-underline hover:text-[var(--ink)]"
             >
-              ← Zur Pipeline
+              ← Zu den Bewerbungen
             </Link>
             <h1 className="type-page">Entscheidungsrisiko</h1>
             <p className="type-micro mt-1">
@@ -248,7 +248,7 @@ export function DashboardView() {
         ) : null}
 
         <section>
-          <h2 className="type-section mb-3">Pipeline-Verteilung</h2>
+          <h2 className="type-section mb-3">Bewerbungen nach Phase</h2>
           <DotMatrix
             values={matrixValues}
             markers={[
@@ -264,7 +264,7 @@ export function DashboardView() {
           title="Aktivität nach Aktualisierung"
           points={trendPoints}
           bands={bands}
-          seriesTabs={["Pipeline Ø", "Bereit", "Eingang"]}
+          seriesTabs={["Alle Ø", "Bereit", "Eingang"]}
           activeSeries={0}
           annotation={
             bands.length > 0
@@ -280,7 +280,7 @@ export function DashboardView() {
               href="/pipeline"
               className="type-micro text-[var(--ink-2)] underline-offset-2 hover:underline"
             >
-              Zur Pipeline
+              Zu den Bewerbungen
             </Link>
           </div>
           {queue.length === 0 && stats ? (

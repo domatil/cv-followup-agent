@@ -175,7 +175,7 @@ export function JobsView() {
                       "inline-flex min-h-11 items-center",
                     )}
                   >
-                    Pipeline
+                    Bewerbungen
                   </Link>
                 </div>
                 <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">

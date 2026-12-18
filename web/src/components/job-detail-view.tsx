@@ -83,7 +83,7 @@ export function JobDetailView({ id }: { id: string }) {
                 "inline-flex min-h-11 items-center",
               )}
             >
-              Pipeline filtern
+              Bewerbungen filtern
             </Link>
           </div>
         </div>
@@ -138,7 +138,7 @@ export function JobDetailView({ id }: { id: string }) {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Pipeline ({pipeline.length})</h2>
+          <h2 className="text-lg font-semibold">Bewerbungen ({pipeline.length})</h2>
           {pipeline.length === 0 ? (
             <p className="text-sm text-[var(--terminal-muted)]">
               Noch keine Bewerbungen. Über Eingang erfassen.
