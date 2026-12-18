@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from .api.admin import router as admin_router
 from .config import ROOT, get_settings
 from .db import get_session, init_db
 from .db import engine as db_engine
@@ -17,6 +18,7 @@ from .voice.session import CallEngine
 logging.basicConfig(level=logging.INFO)
 settings = get_settings()
 app = FastAPI(title="CV Follow-Up Agent")
+app.include_router(admin_router)
 STATIC = ROOT / "backend" / "app" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.mount("/snapshots", StaticFiles(directory=ROOT / "data" / "snapshots"), name="snapshots")
@@ -29,7 +31,8 @@ def _startup() -> None:
 
 @app.get("/health")
 def health():
-    return {"ok": True, "llm_mode": "mock" if settings.is_mock else "live", "voice_provider": settings.voice_provider}
+    return {"ok": True, "llm_mode": "precomputed" if settings.is_precomputed else settings.llm_mode,
+            "voice_provider": settings.voice_provider}
 
 
 # ---------- jobs ----------
@@ -70,9 +73,14 @@ def get_job(job_id: int, s: Session = Depends(get_session)):
 async def upload_cv(job_id: int, file: UploadFile = File(...), s: Session = Depends(get_session)):
     data = await file.read()
     try:
-        return pipeline.add_candidate(s, job_id, data, file.filename or "cv.pdf")
+        cand = pipeline.add_candidate(s, job_id, data, file.filename or "cv.pdf")
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
+    body = cand.model_dump()
+    hint = pipeline.preprocessing_hint(cand)
+    if hint:
+        body["hint"] = hint
+    return body
 
 
 @app.get("/jobs/{job_id}/candidates")
@@ -82,7 +90,8 @@ def list_candidates(job_id: int, s: Session = Depends(get_session)):
         prof = pipeline.latest_profile(s, c.id)
         out.append({
             "id": c.id, "name": c.name, "status": c.status, "retry_count": c.retry_count,
-            "updated_at": c.updated_at, **pipeline.fact_flags(c, prof.profile_json if prof else None),
+            "updated_at": c.updated_at, "hint": pipeline.preprocessing_hint(c),
+            **pipeline.fact_flags(c, prof.profile_json if prof else None),
         })
     return out
 
@@ -114,6 +123,7 @@ def candidate_detail(cid: int, s: Session = Depends(get_session)):
         "profile_trace_url": prof.langfuse_trace_url if prof else None,
         "decisions": decisions,
         "flags": pipeline.fact_flags(c, prof.profile_json if prof else None),
+        "hint": pipeline.preprocessing_hint(c),
     }
 
 

@@ -10,8 +10,11 @@ PROMPT = (Path(__file__).parent / "prompts" / "cv_parser.md").read_text(encoding
 
 @observe(name="cv_parser")
 def parse_cv(cv_text: str) -> CVProfile:
+    key = fixtures.key_for_text("cv", cv_text)
+    if not key:
+        raise RuntimeError("Needs preprocessing: python -m tools.agent_task cv <path>")
+
     def mock() -> CVExtraction:
-        key = fixtures.key_for_text("cv", cv_text) or fixtures.keys("cv")[0]
         return CVExtraction.model_validate(fixtures.load("cv", key))
 
     extraction = llm.structured(

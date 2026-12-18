@@ -13,8 +13,8 @@ from pathlib import Path
 
 from sqlmodel import Session
 
-from ..agents import llm, tracing
-from ..config import ROOT, get_settings
+from ..agents import tracing
+from ..config import ROOT
 from ..db import engine as db_engine
 from ..models import Answer, Call, Candidate, InterviewPlanRow, Job
 from ..schemas.plan import InterviewPlan
@@ -23,7 +23,6 @@ from ..schemas.voice import (EndInterviewArgs, RequestScreenShareArgs, SaveAnswe
 from ..services import pipeline
 
 log = logging.getLogger(__name__)
-settings = get_settings()
 SNAPSHOTS = ROOT / "data" / "snapshots"
 
 SYSTEM_PROMPT = """You are a friendly, neutral AI assistant calling a job candidate on behalf of {company}.
@@ -175,27 +174,13 @@ class CallEngine:
         return f"/snapshots/{path.name}"
 
     def describe_snapshot(self, question_id: str, data_url: str) -> str:
-        """Neutral, content-only description of a shared screen (Grok vision; Mazed can replace this)."""
-        q = next((q for q in self.plan.questions if q.id == question_id), None)
-        if settings.is_mock:
-            return "Screen shared (mock mode: no automatic description)."
-        prompt = (
-            "Describe only the work content visible on this shared screen (documents, code, notebooks, charts, "
-            "tables, dashboards) in 2-3 neutral sentences. Name concrete visible items (file names, libraries, "
-            "functions, chart types). Do not describe any person, face or background. Do not judge quality. "
-            f"Context: the candidate was asked: {q.question if q else ''}"
-        )
-        with tracing.span_in_trace(self.trace_id, "vision.describe_snapshot", input={"question_id": question_id},
-                                   session_id=self.session_id):
-            resp = llm.get_client().chat.completions.create(
-                model=settings.llm_vision_model or settings.llm_model,
-                messages=[{"role": "user", "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": data_url}},
-                ]}],
-                temperature=0,
-            )
-        return (resp.choices[0].message.content or "").strip()
+        """Record that a screen was shared.
+
+        Percept-1 describes the screen itself during the call. This method does not
+        call an LLM and does not inspect the image.
+        """
+        _ = (question_id, data_url)
+        return "Screen shared. No automatic description in the browser fallback."
 
     # ---------- lifecycle ----------
 

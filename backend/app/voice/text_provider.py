@@ -1,23 +1,17 @@
 """Text provider: the browser does speech-to-text and text-to-speech (Web Speech API) or the
-candidate types. The server runs the interviewer:
-  - live mode: Grok chat completions with the voice tools (function calling),
-  - mock mode: a scripted interviewer that walks through the plan (no LLM needed).
-This is the universal fallback for the demo when an audio provider is not available.
+candidate types. The server runs a scripted interviewer that walks through the plan.
+This is the browser fallback when Percept-1 is not used. It does not call an LLM.
 """
 import asyncio
-import json
 import logging
 import time
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from ..agents import llm, tracing
-from ..config import get_settings
-from ..schemas.voice import chat_tools
+from ..agents import tracing
 from .session import CallEngine
 
 log = logging.getLogger(__name__)
-settings = get_settings()
 MAX_CALL_SECONDS = 7 * 60
 NEGATIVE = {"no", "nope", "nein", "not okay", "not ok", "i don't agree", "lieber nicht"}
 
@@ -27,7 +21,7 @@ class TextProvider:
     audio = False
 
     async def run(self, ws: WebSocket, engine: CallEngine) -> None:
-        interviewer = LLMInterviewer(engine) if not settings.is_mock else ScriptedInterviewer(engine)
+        interviewer = ScriptedInterviewer(engine)
         started = time.monotonic()
         with tracing.span_in_trace(engine.trace_id, "voice_call", as_type="agent", session_id=engine.session_id,
                                    trace_name="voice_call", input={"call_id": engine.call_id, "provider": "text"}):
@@ -78,52 +72,8 @@ class TextProvider:
         interviewer.note_screen(qid, description)
 
 
-class LLMInterviewer:
-    """Grok with function calling drives the conversation."""
-
-    def __init__(self, engine: CallEngine):
-        self.engine = engine
-        self.messages: list[dict] = [{"role": "system", "content": engine.system_prompt()}]
-
-    async def start(self) -> str:
-        self.messages.append({"role": "user", "content": "[CALL CONNECTED] Start the call now."})
-        return await self._step()
-
-    async def reply(self, text: str) -> str:
-        self.messages.append({"role": "user", "content": text})
-        return await self._step()
-
-    def note_screen(self, qid: str, description: str) -> None:
-        self.messages.append({"role": "user", "content": f"[SCREEN] for {qid}: {description}"})
-
-    async def _step(self) -> str:
-        client = llm.get_client()
-        spoken: list[str] = []
-        for _ in range(6):
-            resp = await asyncio.to_thread(
-                client.chat.completions.create, model=settings.llm_model, messages=self.messages,
-                tools=chat_tools(), temperature=0.3,
-            )
-            msg = resp.choices[0].message
-            self.messages.append(msg.model_dump(exclude_none=True))
-            if msg.content:
-                spoken.append(msg.content)
-            if not msg.tool_calls:
-                break
-            for tc in msg.tool_calls:
-                try:
-                    args = json.loads(tc.function.arguments or "{}")
-                except json.JSONDecodeError:
-                    args = {}
-                result = self.engine.handle_tool(tc.function.name, args)
-                self.messages.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(result)})
-            if self.engine.ended:
-                break
-        return " ".join(spoken).strip()
-
-
 class ScriptedInterviewer:
-    """Deterministic interviewer for mock mode: asks the plan questions in order."""
+    """Deterministic interviewer: asks the plan questions in order."""
 
     def __init__(self, engine: CallEngine):
         self.engine = engine

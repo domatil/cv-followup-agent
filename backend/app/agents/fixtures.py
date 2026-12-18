@@ -1,4 +1,4 @@
-"""Load hand-written fixtures. Used by mock mode and as frontend test data."""
+"""Load precomputed fixtures written by Grok Build."""
 import json
 import re
 import unicodedata

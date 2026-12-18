@@ -25,7 +25,9 @@ CLOSING = ("Thank you, that was everything. Our HR team will look at your CV tog
 def plan_interview(job: JobParsed, cv: CVProfile, company: str) -> InterviewPlan:
     def mock() -> PlannerOutput:
         key = fixtures.slugify(cv.candidate.full_name)
-        data = fixtures.load("plan", key) or fixtures.load("plan", fixtures.keys("plan")[0])
+        data = fixtures.load("plan", key)
+        if not data:
+            raise RuntimeError(f"Needs preprocessing: python -m tools.agent_task plan {key}")
         return PlannerOutput.model_validate(data)
 
     user = (

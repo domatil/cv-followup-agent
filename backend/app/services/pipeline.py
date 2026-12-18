@@ -4,9 +4,10 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
+from pydantic import ValidationError
 from sqlmodel import Session, select
 
-from ..agents import cv_parser, job_parser, planner, profile_builder, tracing
+from ..agents import cv_parser, fixtures, job_parser, planner, profile_builder, tracing
 from ..config import ROOT, get_settings
 from ..models import Answer, Call, Candidate, Decision, EnrichedProfileRow, InterviewPlanRow, Job
 from ..schemas.cv import CVProfile
@@ -54,8 +55,53 @@ def _intake(cv_text: str, job: JobParsed, company: str) -> tuple[CVProfile, Inte
     return cv, plan, tracing.current_trace_url()
 
 
+def _display_path(pdf_path: str | None) -> str:
+    if not pdf_path:
+        return "<path>"
+    path = Path(pdf_path)
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def preprocessing_hint(cand: Candidate) -> str | None:
+    """Command for Grok Build when this NEW candidate has no fixture yet."""
+    if cand.status != Status.NEW.value:
+        return None
+    key = fixtures.key_for_text("cv", cand.cv_text or "")
+    if not key:
+        return f"Needs preprocessing: python -m tools.agent_task cv {_display_path(cand.cv_pdf_path)}"
+    slug = key
+    data = fixtures.load("cv", key)
+    if isinstance(data, dict):
+        name = (data.get("candidate") or {}).get("full_name") or ""
+        if name:
+            slug = fixtures.slugify(name)
+    if fixtures.load("plan", slug) is None:
+        return f"Needs preprocessing: python -m tools.agent_task plan {slug}"
+    return None
+
+
+def _save_plan(session: Session, cand: Candidate, cv: CVProfile, plan: InterviewPlan, url: str | None) -> Candidate:
+    cand.cv_json = cv.model_dump()
+    cand.name = cv.candidate.full_name
+    cand.email = cv.candidate.email
+    cand.phone = cv.candidate.phone
+    cand.langfuse_trace_url = url
+    session.add(InterviewPlanRow(candidate_id=cand.id, plan_json=plan.model_dump(), langfuse_trace_url=url))
+    _touch(cand, Status.PLANNED)
+    session.add(cand)
+    session.commit()
+    session.refresh(cand)
+    return cand
+
+
 def add_candidate(session: Session, job_id: int, pdf_bytes: bytes, filename: str) -> Candidate:
-    """Save PDF, parse CV and create the interview plan (NEW -> PLANNED)."""
+    """Save the PDF. Parse and plan only when a precomputed CV fixture exists.
+
+    An unknown CV stays NEW. The upload response includes preprocessing_hint.
+    """
     job = session.get(Job, job_id)
     if not job:
         raise ValueError("job not found")
@@ -68,22 +114,39 @@ def add_candidate(session: Session, job_id: int, pdf_bytes: bytes, filename: str
     path.write_bytes(pdf_bytes)
     cand.cv_pdf_path = str(path)
     cand.cv_text = bytes_to_text(pdf_bytes)
+    session.add(cand)
+    session.commit()
+
+    if fixtures.key_for_text("cv", cand.cv_text) is None:
+        session.refresh(cand)
+        return cand
 
     with tracing.trace_attributes(session_id=f"candidate-{cand.id}", trace_name="candidate_intake",
                                   tags=["intake"], metadata={"job_id": job_id}):
         cv, plan, url = _intake(cand.cv_text, JobParsed.model_validate(job.parsed_json), job.company)
+    return _save_plan(session, cand, cv, plan, url)
 
-    cand.cv_json = cv.model_dump()
-    cand.name = cv.candidate.full_name
-    cand.email = cv.candidate.email
-    cand.phone = cv.candidate.phone
-    cand.langfuse_trace_url = url
-    session.add(InterviewPlanRow(candidate_id=cand.id, plan_json=plan.model_dump(), langfuse_trace_url=url))
-    _touch(cand, Status.PLANNED)
-    session.add(cand)
-    session.commit()
-    session.refresh(cand)
-    return cand
+
+def reload_candidate(session: Session, candidate_id: int) -> Candidate:
+    """Re-read fixtures, create the plan, and move NEW to PLANNED."""
+    cand = session.get(Candidate, candidate_id)
+    if not cand:
+        raise ValueError("candidate not found")
+    if cand.status != Status.NEW.value:
+        raise ValueError(f"reload applies to status NEW, candidate is {cand.status}")
+    job = session.get(Job, cand.job_id)
+    if not job:
+        raise ValueError("job not found")
+    hint = preprocessing_hint(cand)
+    if hint:
+        raise ValueError(hint)
+    try:
+        with tracing.trace_attributes(session_id=f"candidate-{cand.id}", trace_name="candidate_reload",
+                                      tags=["intake"], metadata={"job_id": cand.job_id}):
+            cv, plan, url = _intake(cand.cv_text, JobParsed.model_validate(job.parsed_json), job.company)
+    except (RuntimeError, ValidationError) as e:
+        raise ValueError(str(e)) from e
+    return _save_plan(session, cand, cv, plan, url)
 
 
 def replan(session: Session, candidate_id: int) -> InterviewPlanRow:
