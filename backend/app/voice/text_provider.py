@@ -124,11 +124,17 @@ class ScriptedInterviewer:
                 e.handle_tool("save_logistics", {"earliest_start_text": text})
         self.idx += 1
         if self.idx >= len(self.items):
+            e.handle_tool("show_cv_passage", {"question_id": "END"})
             if e.lang != "en":
                 e.handle_tool("switch_language", {"lang": "en"})
             e.handle_tool("end_interview", {"reason": "completed"})
-            return e.plan.closing
+            return f"Thank you. {self._summary_line()} {e.plan.closing}"
         return self._ask(self.items[self.idx])
+
+    def _summary_line(self) -> str:
+        n = sum(1 for q in self.engine.plan.questions if q.id in self.engine.answers)
+        return (f"Here is a short summary: you clarified {n} points from your CV and answered the logistics "
+                "questions. You can read everything I noted for the HR team on your screen now.")
 
     def _ask(self, q: dict) -> str:
         e = self.engine
@@ -140,5 +146,6 @@ class ScriptedInterviewer:
                 parts.append(lc.transition_line)
             elif q.get("language", "en") == "en":
                 parts.append("Let's continue in English.")
+        e.handle_tool("show_cv_passage", {"question_id": q["id"]})
         parts.append(q["question"])
         return " ".join(parts)

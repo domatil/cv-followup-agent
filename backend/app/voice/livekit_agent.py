@@ -27,6 +27,7 @@ from .session import CallEngine
 
 log = logging.getLogger(__name__)
 
+CV_ANIMATION_S = 3.2  # length of the call page's zoom-and-mark animation
 AGENT_NAME = "cv-followup"
 GREETING = "Say the opening line and ask for consent"
 GREETING_RETRY_S = 8.0
@@ -306,6 +307,19 @@ def build_call_tools(engine: CallEngine, *, on_end: Callable[[str], None] | None
         return engine.handle_tool("switch_language", {"lang": lang})
 
     @function_tool
+    async def show_cv_passage(question_id: str) -> dict:
+        """Call right before asking a plan question. The candidate's screen scrolls to the CV passage
+        the question is about and highlights it. Pass L1 before the logistics questions to clear it.
+
+        Args:
+            question_id: Plan question id, for example Q1. L1 clears the highlight.
+        """
+        result = engine.handle_tool("show_cv_passage", {"question_id": question_id})
+        if question_id.upper().startswith("Q") and result.get("ok"):
+            await asyncio.sleep(CV_ANIMATION_S)  # speak only after the zoom-and-mark animation on the page
+        return result
+
+    @function_tool
     async def end_interview(reason: EndReason) -> dict:
         """End the call.
 
@@ -323,6 +337,7 @@ def build_call_tools(engine: CallEngine, *, on_end: Callable[[str], None] | None
         note_cv_difference,
         save_logistics,
         switch_language,
+        show_cv_passage,
         end_interview,
     ]
 

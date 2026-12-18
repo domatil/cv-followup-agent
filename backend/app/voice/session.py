@@ -16,8 +16,9 @@ from ..db import engine as db_engine
 from ..models import Answer, Call, Candidate, InterviewPlanRow, Job
 from ..schemas.plan import InterviewPlan
 from ..schemas.voice import (EndInterviewArgs, NoteCvDifferenceArgs, SaveAnswerArgs, SaveLogisticsArgs,
-                             SwitchLanguageArgs, TranscriptTurn)
+                             ShowCvPassageArgs, SwitchLanguageArgs, TranscriptTurn)
 from ..services import pipeline
+from ..services.highlights import highlight_for
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +29,9 @@ and you do not evaluate the candidate. HR people make all decisions.
 How to run the call:
 1. Start with exactly: "{opening}" Then ask: "{consent}"
    If the candidate does not agree, say goodbye politely and call end_interview with reason "no_consent".
-2. Ask the plan questions in order, ONE question at a time. Keep your turns short (1-2 sentences).
+2. Ask the plan questions in order, ONE question at a time. Right BEFORE you ask a plan question, call
+   show_cv_passage(question_id): the candidate's screen then scrolls to that passage of their CV and highlights it.
+   Before the logistics questions call show_cv_passage("L1") to clear the highlight. Keep your turns short (1-2 sentences).
    Use the follow-up only when its condition applies. Do not ask other questions.
 3. After each answer call save_answer(question_id, summary, quote): summary = neutral facts only,
    quote = the candidate's own words, verbatim. If the answer contradicts the CV, also call
@@ -38,7 +41,9 @@ How to run the call:
 {language_rules}
 5. Then ask the logistics questions. After the start date and hours answers, call save_logistics with
    earliest_start_text, earliest_start_date (YYYY-MM-DD when a calendar date was stated), hours_per_week and
-   work_format_note. Then say the closing line "{closing}" and call end_interview("completed").
+   work_format_note. Then give a short spoken summary (2-3 sentences) of what you noted, tell the candidate that the
+   full summary is shown on their screen, say the closing line "{closing}" and call end_interview("completed").
+   end_interview shows the written summary of all answers on the candidate's screen.
 6. Keep the whole call under about 5 minutes. If time runs out, skip to logistics.
 
 Strict rules:
@@ -91,6 +96,7 @@ class CallEngine:
         self.trace_id = tracing.new_trace_id(seed=f"call-{call_id}")
         self.session_id = f"candidate-{self.candidate_id}"
         self._profile_thread: threading.Thread | None = None
+        self.answers: dict[str, str] = {}  # question_id -> candidate's words, for the closing summary
 
     # ---------- prompts ----------
 
@@ -139,6 +145,37 @@ class CallEngine:
                 question["follow_up"] = "Ask this in English, with the same meaning: " + question["follow_up"]
         return plan
 
+    # ---------- CV highlight ----------
+
+    def highlight_event(self, question_id: str) -> dict:
+        """Event for the call page: which CV passage to scroll to and highlight before a question."""
+        questions = [q.model_dump() for q in self.plan.questions]
+        question = next((q for q in questions if q["id"] == question_id), {"id": question_id})
+        event = highlight_for(question, self.cv_json, self.plan.model_dump(), lang=self.lang, job=self.job_json)
+        ids = [q["id"] for q in questions]
+        event["index"] = ids.index(question_id) + 1 if question_id in ids else None
+        event["total"] = len(ids)
+        event["question"] = question.get("question")
+        return event
+
+    def summary_event(self) -> dict:
+        """Closing summary for the call page: what the candidate added to their application, per question."""
+        topics = {"gap": "Gap in the timeline", "inconsistency": "Detail that did not match",
+                  "vague_claim": "More detail", "requirement": "Requirement of the role"}
+        items = []
+        for q in self.plan.questions:
+            if q.id not in self.answers:
+                continue
+            hl = self.highlight_event(q.id)
+            cv_part = hl.get("label") or (hl["groups"][0][0] if hl["groups"] else None)
+            items.append({"question_id": q.id, "topic": topics.get(q.source, "Question"), "cv": cv_part,
+                          "question": q.question, "answer": self.answers[q.id]})
+        for lq in self.plan.logistics_questions:
+            if lq.id in self.answers:
+                items.append({"question_id": lq.id, "topic": lq.topic.replace("_", " ").capitalize(), "cv": None,
+                              "question": lq.question, "answer": self.answers[lq.id]})
+        return {"type": "summary", "items": items}
+
     # ---------- transcript ----------
 
     def add_turn(self, speaker: str, text: str, lang: str | None = None) -> TranscriptTurn:
@@ -165,6 +202,7 @@ class CallEngine:
     def _handle_tool(self, name: str, args: dict) -> dict:
         if name == "save_answer":
             a = SaveAnswerArgs(**args)
+            self.answers[a.question_id] = a.quote or a.summary
             self._save(Answer(call_id=self.call_id, question_id=a.question_id, summary=a.summary, quote=a.quote,
                               language=a.language))
             return {"ok": True}
@@ -184,8 +222,15 @@ class CallEngine:
             self.lang = a.lang
             self.outbox.put_nowait({"type": "switch_language", "lang": a.lang})
             return {"ok": True, "lang": a.lang}
+        if name == "show_cv_passage":
+            a = ShowCvPassageArgs(**args)
+            event = self.highlight_event(a.question_id)
+            self.outbox.put_nowait(event)
+            return {"ok": True, "highlighted": bool(event["groups"])}
         if name == "end_interview":
             a = EndInterviewArgs(**args)
+            if a.reason in ("completed", "time_limit") and self.answers:
+                self.outbox.put_nowait(self.summary_event())
             self.ended = True
             self.end_reason = a.reason
             return {"ok": True}
@@ -218,10 +263,22 @@ class CallEngine:
         with Session(db_engine) as s:
             pipeline.call_ended(s, s.get(Call, self.call_id), self.turns, reason, trace_url=url)
             spoke = any(t.speaker == "candidate" for t in self.turns)
+        if spoke and reason != "no_consent":
+            self._build_updated_cv()
         tracing.flush()
         if spoke and reason != "no_consent":
             self._profile_thread = threading.Thread(target=self._build_profile, daemon=True)
             self._profile_thread.start()
+
+    def _build_updated_cv(self) -> None:
+        """CV + the answers from this call, additions shaded. Checked before it is written (see cv_update)."""
+        from ..services import cv_update
+
+        try:
+            with Session(db_engine) as s:
+                cv_update.build_updated_cv(s, self.call_id)
+        except Exception:
+            log.exception("updated CV could not be built for call %s", self.call_id)
 
     def _build_profile(self) -> None:
         try:
