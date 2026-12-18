@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from .api.admin import router as admin_router
+from .api.livekit import router as livekit_router
 from .config import ROOT, get_settings
 from .db import get_session, init_db
 from .db import engine as db_engine
@@ -19,6 +20,7 @@ logging.basicConfig(level=logging.INFO)
 settings = get_settings()
 app = FastAPI(title="CV Follow-Up Agent")
 app.include_router(admin_router)
+app.include_router(livekit_router)
 STATIC = ROOT / "backend" / "app" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.mount("/snapshots", StaticFiles(directory=ROOT / "data" / "snapshots"), name="snapshots")

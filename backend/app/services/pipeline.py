@@ -230,8 +230,9 @@ def call_ended(session: Session, call: Call, transcript: list[TranscriptTurn], r
 # ---------- profile ----------
 
 @tracing.observe(name="profile_building")
-def _build(job, cv, plan, answers, visual, transcript, call_date):
-    profile, report = profile_builder.build_profile(job, cv, plan, answers, visual, transcript, call_date)
+def _build(job, cv, plan, answers, visual, transcript, call_date, language_checked=True):
+    profile, report = profile_builder.build_profile(
+        job, cv, plan, answers, visual, transcript, call_date, language_checked=language_checked)
     return profile, report, tracing.current_trace_url()
 
 
@@ -252,7 +253,8 @@ def build_profile_for_call(session: Session, call_id: int) -> EnrichedProfileRow
                                   tags=["profile"], metadata={"call_id": call_id}):
         profile, report, url = _build(JobParsed.model_validate(job.parsed_json), CVProfile.model_validate(cand.cv_json),
                                       InterviewPlan.model_validate(plan.plan_json), answers, visual, transcript,
-                                      (call.ended_at or datetime.now(timezone.utc)).date())
+                                      (call.ended_at or datetime.now(timezone.utc)).date(),
+                                      language_checked=call.provider != "mazed")
     # Keep a snapshot url stored on the visual-evidence row.
     snap = {v["question_id"]: v["snapshot_url"] for v in visual if v["snapshot_url"]}
     for r in profile.requirements:

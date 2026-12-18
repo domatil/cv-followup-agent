@@ -9,6 +9,7 @@ import asyncio
 import base64
 import json
 import logging
+import re
 import threading
 from pathlib import Path
 
@@ -40,9 +41,7 @@ How to run the call:
    note_cv_difference(requirement_id, topic, cv_says, candidate_said, quote). State both sides as facts,
    with no judgement. Then say a short neutral acknowledgement ("Thank you.") and move on.
    Never praise or criticise answers ("great", "perfect", "unfortunately") and never give feedback.
-4. Language check: right before question {lang_q}, call switch_language("{lang}"), say the transition line and ask the
-   questions marked with language "{lang}" in that language. Switch back with switch_language("en") afterwards.
-   Never comment on how well the candidate speaks.
+{language_rules}
 5. Show-and-tell: for a question with show_request, call request_screen_share(question_id) and read the show prompt.
    It is optional for the candidate. When the candidate shares the screen, call save_visual_evidence and describe
    only the work content. Never describe people or faces. You may mention briefly and neutrally what you see,
@@ -67,6 +66,16 @@ Job facts (JSON):
 {job}
 """
 
+LANGUAGE_RULES = """4. Language check: right before question {lang_q}, call switch_language("{lang}"), say the transition line and ask the
+   questions marked with language "{lang}" in that language. Switch back with switch_language("en") afterwards.
+   Never comment on how well the candidate speaks."""
+
+ENGLISH_LANGUAGE_RULES = """4. Language: this call is English only. Skip the language check. Do not call switch_language and do not speak German.
+   Ask every question in English, including questions that were written in German. Those questions are marked
+   ask_in_english and already start with "Ask this in English, with the same meaning". Use that meaning.
+   Never comment on how well the candidate speaks. Language is not checked in this call.
+   HR keeps the open point "Language not checked in the call"."""
+
 
 class CallEngine:
     def __init__(self, call_id: int):
@@ -81,7 +90,9 @@ class CallEngine:
             self.company = job.company
             self.job_json = job.parsed_json
             self.plan = InterviewPlan.model_validate(plan_row.plan_json)
+            self.cv_json = cand.cv_json or {}
         self.turns: list[TranscriptTurn] = []
+        self._persisted = False
         self.lang = "en"
         self.ended = False
         self.end_reason: str | None = None
@@ -89,6 +100,7 @@ class CallEngine:
         self.outbox: asyncio.Queue[dict] = asyncio.Queue()  # control events for the browser
         self.trace_id = tracing.new_trace_id(seed=f"call-{call_id}")
         self.session_id = f"candidate-{self.candidate_id}"
+        self._profile_thread: threading.Thread | None = None
 
     # ---------- prompts ----------
 
@@ -99,16 +111,43 @@ class CallEngine:
                    "requirement_id": None} for lq in self.plan.logistics_questions]
         return items
 
-    def system_prompt(self) -> str:
+    def system_prompt(self, *, english_only: bool = False) -> str:
+        """Prompt for the voice model.
+
+        english_only is the Percept-1 call: German plan questions are asked in English
+        and the language check is skipped.
+        """
         lc = self.plan.language_check
-        plan_for_agent = self.plan.model_dump(exclude={"requirement_coverage", "removed_by_guardrail"})
+        if english_only:
+            language_rules = ENGLISH_LANGUAGE_RULES
+        else:
+            language_rules = LANGUAGE_RULES.format(
+                lang_q=lc.switch_before_question_id if lc else "-",
+                lang=lc.language if lc else "de",
+            )
+        plan_for_agent = self._prompt_plan(english_only)
         return SYSTEM_PROMPT.format(
             company=self.company, opening=self.plan.opening, consent=self.plan.consent_question,
-            closing=self.plan.closing, lang_q=lc.switch_before_question_id if lc else "-",
-            lang=lc.language if lc else "de", plan=json.dumps(plan_for_agent, ensure_ascii=False, indent=1),
+            closing=self.plan.closing, language_rules=language_rules,
+            plan=json.dumps(plan_for_agent, ensure_ascii=False, indent=1),
             job=json.dumps({"title": self.job_json.get("title"), "logistics": self.job_json.get("logistics")},
                            ensure_ascii=False),
         )
+
+    def _prompt_plan(self, english_only: bool) -> dict:
+        plan = self.plan.model_dump(exclude={"requirement_coverage", "removed_by_guardrail"})
+        if not english_only:
+            return plan
+        plan["language_check"] = None
+        for question in plan.get("questions") or []:
+            if question.get("language") != "de":
+                continue
+            question["language"] = "en"
+            question["ask_in_english"] = True
+            question["question"] = "Ask this in English, with the same meaning: " + question["question"]
+            if question.get("follow_up"):
+                question["follow_up"] = "Ask this in English, with the same meaning: " + question["follow_up"]
+        return plan
 
     # ---------- transcript ----------
 
@@ -185,7 +224,10 @@ class CallEngine:
     # ---------- vision ----------
 
     def store_snapshot(self, question_id: str, data_url: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", question_id):
+            raise ValueError("invalid question_id")
         b64 = data_url.split(",", 1)[-1]
+        SNAPSHOTS.mkdir(parents=True, exist_ok=True)
         path = SNAPSHOTS / f"call{self.call_id}_{question_id}.jpg"
         path.write_bytes(base64.b64decode(b64))
         return f"/snapshots/{path.name}"
@@ -206,8 +248,16 @@ class CallEngine:
             pipeline.call_started(s, s.get(Call, self.call_id))
 
     def finish(self, reason: str | None = None) -> None:
-        """Persist the call and build the profile in a background thread."""
+        """Persist the call and build the profile in a background thread.
+
+        A second call is ignored so end_interview and the participant leaving
+        cannot write the transcript twice.
+        """
+        if self._persisted:
+            return
+        self._persisted = True
         reason = reason or self.end_reason or "completed"
+        self.end_reason = reason
         self.ended = True
         url = tracing.trace_url(self.trace_id)
         with Session(db_engine) as s:
@@ -215,7 +265,8 @@ class CallEngine:
             spoke = any(t.speaker == "candidate" for t in self.turns)
         tracing.flush()
         if spoke and reason != "no_consent":
-            threading.Thread(target=self._build_profile, daemon=True).start()
+            self._profile_thread = threading.Thread(target=self._build_profile, daemon=True)
+            self._profile_thread.start()
 
     def _build_profile(self) -> None:
         try:

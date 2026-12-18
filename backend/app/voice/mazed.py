@@ -1,10 +1,11 @@
-"""Mazed Percept-1 provider (conversational audio + vision).
+"""Mazed Percept-1 provider.
 
-TODO (P2): implement once we have the Percept-1 API docs (percept.mazed.ai) and the network allows it.
-Same contract as the other providers: use engine.system_prompt(), engine.handle_tool(), engine.add_turn(),
-engine.outbox for browser control events, and engine.finish() at the end. If Percept-1 sees the shared
-screen natively, call engine.handle_tool("save_visual_evidence", ...) from its output instead of
-engine.describe_snapshot().
+The call itself runs in a LiveKit room. The worker is
+backend.app.voice.livekit_agent (python -m backend.app.voice.livekit_agent dev).
+The browser loads /call/{token}/livekit and does not use this websocket.
+
+This handler must not finish the call. A stray websocket would otherwise race
+the LiveKit worker and clear a call that is still in progress.
 """
 from fastapi import WebSocket
 
@@ -16,5 +17,9 @@ class MazedProvider:
     audio = True
 
     async def run(self, ws: WebSocket, engine: CallEngine) -> None:
-        await ws.send_json({"type": "error", "message": "Mazed provider not implemented yet"})
-        engine.finish("technical_issue")
+        del engine
+        await ws.send_json({
+            "type": "error",
+            "message": "This call uses LiveKit. Start it from the call page.",
+        })
+        await ws.close()

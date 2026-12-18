@@ -494,6 +494,8 @@ def build_profile_rules(
     visual_evidence: list[dict],
     transcript: list[TranscriptTurn],
     call_date: date | None = None,
+    *,
+    language_checked: bool = True,
 ) -> EnrichedProfile:
     """Assemble the profile from requirement coverage, saved rows and the transcript."""
     call_day = call_date or date.today()
@@ -582,6 +584,8 @@ def build_profile_rules(
     for question in plan.logistics_questions:
         if question.id not in by_q:
             open_points.append(f"{question.id} was not answered.")
+    if not language_checked and plan.language_check is not None:
+        open_points.append("Language not checked in the call")
 
     return EnrichedProfile(
         requirements=results,
@@ -602,8 +606,11 @@ def build_profile(
     visual_evidence: list[dict],
     transcript: list[TranscriptTurn],
     call_date: date | None = None,
+    *,
+    language_checked: bool = True,
 ) -> tuple[EnrichedProfile, dict]:
-    profile = build_profile_rules(job, cv, plan, answers, visual_evidence, transcript, call_date)
+    profile = build_profile_rules(
+        job, cv, plan, answers, visual_evidence, transcript, call_date, language_checked=language_checked)
     profile, dropped = guardrails.verify_quotes(profile, transcript)
     report = {"dropped_quotes": dropped, "evaluative_language": guardrails.evaluative_language(profile)}
     return profile, report

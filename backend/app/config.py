@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     voice_provider: str = "text"  # mazed | grok | text
     mazed_api_key: str = ""
     mazed_base_url: str = ""
+    livekit_url: str = ""
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
 
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
@@ -45,6 +48,19 @@ class Settings(BaseSettings):
     def is_mock(self) -> bool:
         """Alias of is_precomputed."""
         return self.is_precomputed
+
+    def missing_livekit_keys(self) -> list[str]:
+        """Names of the LiveKit and Mazed settings that are empty.
+
+        Values are never included. A missing name means the call cannot start.
+        """
+        named = (
+            ("MAZED_API_KEY", self.mazed_api_key),
+            ("LIVEKIT_URL", self.livekit_url),
+            ("LIVEKIT_API_KEY", self.livekit_api_key),
+            ("LIVEKIT_API_SECRET", self.livekit_api_secret),
+        )
+        return [name for name, value in named if not str(value).strip()]
 
 
 @lru_cache
