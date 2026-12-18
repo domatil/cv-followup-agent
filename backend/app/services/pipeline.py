@@ -1,0 +1,242 @@
+"""Orchestration: job -> candidates -> plan -> call -> profile -> HR decision."""
+import logging
+import secrets
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlmodel import Session, select
+
+from ..agents import cv_parser, job_parser, planner, profile_builder, tracing
+from ..config import ROOT, get_settings
+from ..models import Answer, Call, Candidate, Decision, EnrichedProfileRow, InterviewPlanRow, Job
+from ..schemas.cv import CVProfile
+from ..schemas.job import JobParsed
+from ..schemas.plan import InterviewPlan
+from ..schemas.voice import TranscriptTurn
+from .pdf import bytes_to_text
+from .status import MAX_RETRIES, Status, check_transition
+
+log = logging.getLogger(__name__)
+settings = get_settings()
+UPLOADS = ROOT / "data" / "uploads"
+
+
+def _touch(c: Candidate, status: Status) -> None:
+    c.status = check_transition(c.status, status).value
+    c.updated_at = datetime.now(timezone.utc)
+
+
+# ---------- jobs ----------
+
+@tracing.observe(name="create_job")
+def _parse_job(text: str) -> tuple[JobParsed, str | None]:
+    parsed = job_parser.parse_job(text)
+    return parsed, tracing.current_trace_url()
+
+
+def create_job(session: Session, text: str, source_url: str | None = None) -> Job:
+    with tracing.trace_attributes(trace_name="job_parsing", tags=["job"]):
+        parsed, url = _parse_job(text)
+    job = Job(title=parsed.title, company=parsed.company or settings.company_name, raw_text=text,
+              source_url=source_url, parsed_json=parsed.model_dump(), langfuse_trace_url=url)
+    session.add(job)
+    session.commit()
+    session.refresh(job)
+    return job
+
+
+# ---------- candidates ----------
+
+@tracing.observe(name="candidate_intake")
+def _intake(cv_text: str, job: JobParsed, company: str) -> tuple[CVProfile, InterviewPlan, str | None]:
+    cv = cv_parser.parse_cv(cv_text)
+    plan = planner.plan_interview(job, cv, company)
+    return cv, plan, tracing.current_trace_url()
+
+
+def add_candidate(session: Session, job_id: int, pdf_bytes: bytes, filename: str) -> Candidate:
+    """Save PDF, parse CV and create the interview plan (NEW -> PLANNED)."""
+    job = session.get(Job, job_id)
+    if not job:
+        raise ValueError("job not found")
+    cand = Candidate(job_id=job_id)
+    session.add(cand)
+    session.commit()
+    session.refresh(cand)
+
+    path = UPLOADS / f"cand{cand.id}_{Path(filename).name}"
+    path.write_bytes(pdf_bytes)
+    cand.cv_pdf_path = str(path)
+    cand.cv_text = bytes_to_text(pdf_bytes)
+
+    with tracing.trace_attributes(session_id=f"candidate-{cand.id}", trace_name="candidate_intake",
+                                  tags=["intake"], metadata={"job_id": job_id}):
+        cv, plan, url = _intake(cand.cv_text, JobParsed.model_validate(job.parsed_json), job.company)
+
+    cand.cv_json = cv.model_dump()
+    cand.name = cv.candidate.full_name
+    cand.email = cv.candidate.email
+    cand.phone = cv.candidate.phone
+    cand.langfuse_trace_url = url
+    session.add(InterviewPlanRow(candidate_id=cand.id, plan_json=plan.model_dump(), langfuse_trace_url=url))
+    _touch(cand, Status.PLANNED)
+    session.add(cand)
+    session.commit()
+    session.refresh(cand)
+    return cand
+
+
+def replan(session: Session, candidate_id: int) -> InterviewPlanRow:
+    cand = session.get(Candidate, candidate_id)
+    job = session.get(Job, cand.job_id)
+    with tracing.trace_attributes(session_id=f"candidate-{cand.id}", trace_name="replan", tags=["planner"]):
+        plan = planner.plan_interview(JobParsed.model_validate(job.parsed_json),
+                                      CVProfile.model_validate(cand.cv_json), job.company)
+    row = InterviewPlanRow(candidate_id=cand.id, plan_json=plan.model_dump())
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def latest_plan(session: Session, candidate_id: int) -> InterviewPlanRow | None:
+    return session.exec(select(InterviewPlanRow).where(InterviewPlanRow.candidate_id == candidate_id)
+                        .order_by(InterviewPlanRow.id.desc())).first()
+
+
+# ---------- calls ----------
+
+def create_call(session: Session, candidate_id: int) -> Call:
+    cand = session.get(Candidate, candidate_id)
+    plan = latest_plan(session, candidate_id)
+    if not plan:
+        raise ValueError("candidate has no plan")
+    if cand.status == Status.NO_ANSWER and cand.retry_count >= MAX_RETRIES:
+        raise ValueError("maximum number of call attempts reached")
+    _touch(cand, Status.CALL_SENT)
+    call = Call(candidate_id=cand.id, plan_id=plan.id, token=secrets.token_urlsafe(16),
+                provider=settings.voice_provider)
+    session.add_all([cand, call])
+    session.commit()
+    session.refresh(call)
+    return call
+
+
+def call_link(call: Call) -> str:
+    return f"{settings.public_base_url}/call/{call.token}"
+
+
+def mark_no_answer(session: Session, candidate_id: int) -> Candidate:
+    cand = session.get(Candidate, candidate_id)
+    _touch(cand, Status.NO_ANSWER)
+    cand.retry_count += 1
+    session.add(cand)
+    session.commit()
+    return cand
+
+
+def call_started(session: Session, call: Call) -> None:
+    cand = session.get(Candidate, call.candidate_id)
+    _touch(cand, Status.IN_CALL)
+    call.status = "IN_PROGRESS"
+    call.started_at = datetime.now(timezone.utc)
+    session.add_all([cand, call])
+    session.commit()
+
+
+def call_ended(session: Session, call: Call, transcript: list[TranscriptTurn], reason: str,
+               trace_url: str | None = None) -> None:
+    cand = session.get(Candidate, call.candidate_id)
+    call.status = "ENDED"
+    call.ended_at = datetime.now(timezone.utc)
+    if call.started_at:
+        started = call.started_at if call.started_at.tzinfo else call.started_at.replace(tzinfo=timezone.utc)
+        call.duration_s = (call.ended_at - started).total_seconds()
+    call.transcript_json = [t.model_dump() for t in transcript]
+    call.end_reason = reason
+    call.langfuse_trace_url = trace_url or call.langfuse_trace_url
+    candidate_spoke = any(t.speaker == "candidate" for t in transcript)
+    if not candidate_spoke:
+        _touch(cand, Status.CALL_SENT)  # nothing happened, link stays valid for a retry
+    else:
+        _touch(cand, Status.COMPLETED)
+    session.add_all([cand, call])
+    session.commit()
+
+
+# ---------- profile ----------
+
+@tracing.observe(name="profile_building")
+def _build(job, cv, plan, answers, visual, transcript, call_date):
+    profile, report = profile_builder.build_profile(job, cv, plan, answers, visual, transcript, call_date)
+    return profile, report, tracing.current_trace_url()
+
+
+def build_profile_for_call(session: Session, call_id: int) -> EnrichedProfileRow:
+    call = session.get(Call, call_id)
+    cand = session.get(Candidate, call.candidate_id)
+    job = session.get(Job, cand.job_id)
+    plan = session.get(InterviewPlanRow, call.plan_id)
+    rows = session.exec(select(Answer).where(Answer.call_id == call_id)).all()
+    answers = [{"question_id": a.question_id, "summary": a.summary, "quote": a.quote, "language": a.language}
+               for a in rows if a.kind == "answer"]
+    visual = [{"question_id": a.question_id, "description": a.summary, "snapshot_url": a.snapshot_url}
+              for a in rows if a.kind == "visual_evidence"]
+    transcript = [TranscriptTurn(**t) for t in (call.transcript_json or [])]
+    with tracing.trace_attributes(session_id=f"candidate-{cand.id}", trace_name="profile_building",
+                                  tags=["profile"], metadata={"call_id": call_id}):
+        profile, report, url = _build(JobParsed.model_validate(job.parsed_json), CVProfile.model_validate(cand.cv_json),
+                                      InterviewPlan.model_validate(plan.plan_json), answers, visual, transcript,
+                                      (call.ended_at or datetime.now(timezone.utc)).date())
+    # attach snapshot urls the LLM may have dropped
+    snap = {v["question_id"]: v["snapshot_url"] for v in visual if v["snapshot_url"]}
+    for r in profile.requirements:
+        for ve in r.visual_evidence:
+            ve.snapshot_url = ve.snapshot_url or snap.get(ve.question_id)
+    row = EnrichedProfileRow(candidate_id=cand.id, call_id=call_id, profile_json=profile.model_dump(),
+                             guardrail_report=report, langfuse_trace_url=url)
+    _touch(cand, Status.PROFILE_READY)
+    session.add_all([row, cand])
+    session.commit()
+    session.refresh(row)
+    tracing.flush()
+    return row
+
+
+def latest_profile(session: Session, candidate_id: int) -> EnrichedProfileRow | None:
+    return session.exec(select(EnrichedProfileRow).where(EnrichedProfileRow.candidate_id == candidate_id)
+                        .order_by(EnrichedProfileRow.id.desc())).first()
+
+
+# ---------- HR ----------
+
+def decide(session: Session, candidate_id: int, action: str, note: str | None = None) -> Decision:
+    if action not in {"invite", "reject"}:
+        raise ValueError("action must be invite or reject")
+    cand = session.get(Candidate, candidate_id)
+    _touch(cand, Status.HR_DECIDED)
+    d = Decision(candidate_id=candidate_id, action=action, note=note)
+    session.add_all([d, cand])
+    session.commit()
+    session.refresh(d)
+    return d
+
+
+def fact_flags(cand: Candidate, profile: dict | None) -> dict:
+    """Fact-based fields for dashboard filters. No scores."""
+    cv = cand.cv_json or {}
+    flags = {
+        "earliest_start_date": None,
+        "german_segment_in_call": False,
+        "has_cv_differences": False,
+        "cv_german_level": next((l.get("stated_level") for l in cv.get("languages", []) if l.get("language") == "de"),
+                                None),
+        "cv_gaps": len(cv.get("gaps", [])),
+    }
+    if profile:
+        lg = profile.get("logistics", {})
+        seg = lg.get("language_segment") or {}
+        flags["earliest_start_date"] = lg.get("earliest_start_date")
+        flags["german_segment_in_call"] = bool(seg.get("took_place") and seg.get("language") == "de")
+        flags["has_cv_differences"] = bool(profile.get("differences_from_cv"))
+    return flags

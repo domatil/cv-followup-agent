@@ -1,0 +1,25 @@
+{
+  "title": "Junior Marketing & Operations Associate (m/f/d)",
+  "company": "Praterwerk GmbH",
+  "location": "Vienna (1020 Wien)",
+  "summary": "Support the marketing and operations team of a Vienna food marketplace: social media campaigns, weekly performance reports, CRM data and delivery coordination.",
+  "requirements": [
+    {"id": "R1", "text": "German at level B2 or higher", "type": "must", "category": "language", "how_to_verify": "Hold one or two questions of the call in German"},
+    {"id": "R2", "text": "English at level C1", "type": "must", "category": "language", "how_to_verify": "Ask where English was used at work (documentation, team language)"},
+    {"id": "R3", "text": "At least 1 year of work experience in marketing, operations or a similar role", "type": "must", "category": "experience", "how_to_verify": "Ask about duration and scope of the most relevant role"},
+    {"id": "R4", "text": "Confident use of Excel or Google Sheets (pivot tables, formulas, simple reports)", "type": "must", "category": "skill", "how_to_verify": "Ask for a concrete report the candidate built and which functions were used"},
+    {"id": "R5", "text": "Hands-on experience running paid or organic social media campaigns", "type": "nice", "category": "experience", "how_to_verify": "Ask about one campaign: channel, budget, own responsibility"},
+    {"id": "R6", "text": "Basic data skills in Python or SQL", "type": "nice", "category": "skill", "how_to_verify": "Ask for a concrete project and what the code did"},
+    {"id": "R7", "text": "Experience with a CRM system (e.g. HubSpot)", "type": "nice", "category": "skill", "how_to_verify": "Ask which CRM and which tasks"},
+    {"id": "R8", "text": "Degree in business, communication or a related field", "type": "nice", "category": "education", "how_to_verify": "Confirm degree and field"}
+  ],
+  "logistics": {
+    "start_date": "2027-01",
+    "hours_per_week": 38.5,
+    "employment_type": "full_time",
+    "work_format": "hybrid",
+    "location": "Vienna, office at Praterstern, 3 days on site",
+    "required_languages": [{"language": "de", "level": "B2"}, {"language": "en", "level": "C1"}],
+    "other": ["Salary EUR 2,650 gross per month (14x), higher depending on experience"]
+  }
+}

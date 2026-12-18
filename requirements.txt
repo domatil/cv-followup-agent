@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+sqlmodel
+pydantic-settings
+openai
+langfuse
+streamlit
+pymupdf
+reportlab
+python-multipart
+httpx
+websockets
+rapidfuzz
+python-dateutil
+requests

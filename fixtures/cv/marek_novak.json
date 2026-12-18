@@ -1,0 +1,31 @@
+{
+  "candidate": {"full_name": "Marek Novak", "email": "marek.novak@example.com", "phone": "+43 676 9876543", "location": "Vienna"},
+  "experience": [
+    {"id": "E1", "company": "ElektroMax Store Wien Mitte", "role": "Sales Associate", "start": "2023-03", "end": "present",
+     "description": "Customer advice and sales; responsible for operations in the store; social media support.", "skills_mentioned": ["Sales", "Social media"]},
+    {"id": "E2", "company": "Various clients (freelance)", "role": "Freelance Marketing Support", "start": "2021-01", "end": "2023-12",
+     "description": "Marketing for different projects; experience with social media; worked with data and reports.", "skills_mentioned": ["Social media", "Reporting"]}
+  ],
+  "education": [
+    {"id": "ED1", "institution": "Masaryk University, Brno", "degree": "Bachelor", "field": "Marketing", "start": "2017-01", "end": "2021-12"}
+  ],
+  "skills": [
+    {"name": "Python", "context": null, "experience_ids": []},
+    {"name": "MS Office", "context": null, "experience_ids": []},
+    {"name": "Social media", "context": "Mentioned for freelance work and store, no channels or scope given", "experience_ids": ["E1", "E2"]},
+    {"name": "Canva", "context": null, "experience_ids": []}
+  ],
+  "languages": [{"language": "cs", "stated_level": "native"}, {"language": "en", "stated_level": "fluent"}, {"language": "de", "stated_level": "good"}],
+  "certifications": [],
+  "vague_claims": [
+    {"id": "V1", "text": "Knowledge of Python", "why_unclear": "No project, purpose or duration given"},
+    {"id": "V2", "text": "Experience with social media", "why_unclear": "No channels, campaigns, budget or own responsibility given"},
+    {"id": "V3", "text": "Worked with data and reports", "why_unclear": "No tools (Excel, Sheets) or type of report given"},
+    {"id": "V4", "text": "German: good", "why_unclear": "No level (e.g. B2) and no context of use given"},
+    {"id": "V5", "text": "Responsible for operations in the store", "why_unclear": "Scope of the operations tasks is not described"},
+    {"id": "V6", "text": "Freelance marketing support for various clients", "why_unclear": "No clients, projects or workload given"}
+  ],
+  "inconsistencies": [
+    {"id": "I1", "description": "Freelance work is listed until 2023 while the store job starts 03/2023; it is not stated whether both ran in parallel.", "refs": ["E1", "E2"]}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "requirement_coverage": [
+    {"requirement_id": "R1", "cv_status": "unclear", "cv_evidence": "Languages: German good", "note": "No level stated; posting asks for B2."},
+    {"requirement_id": "R2", "cv_status": "unclear", "cv_evidence": "Languages: English fluent", "note": "No CEFR level stated; posting asks for C1."},
+    {"requirement_id": "R3", "cv_status": "unclear", "cv_evidence": "E2: freelance marketing support 2021 - 2023; E1: sales associate", "note": "Freelance scope and workload are not described."},
+    {"requirement_id": "R4", "cv_status": "unclear", "cv_evidence": "Skills: MS Office; E2: worked with data and reports", "note": "No spreadsheet functions or reports described."},
+    {"requirement_id": "R5", "cv_status": "unclear", "cv_evidence": "E2: experience with social media", "note": "No channels, campaigns or budget described."},
+    {"requirement_id": "R6", "cv_status": "unclear", "cv_evidence": "Skills: knowledge of Python", "note": "No project or context."},
+    {"requirement_id": "R7", "cv_status": "missing", "cv_evidence": null, "note": "No CRM system mentioned."},
+    {"requirement_id": "R8", "cv_status": "confirmed", "cv_evidence": "ED1: Bachelor in Marketing, Masaryk University", "note": "Degree in a related field."}
+  ],
+  "questions": [
+    {"id": "Q1", "requirement_id": "R3", "source": "vague_claim", "source_ref": "V6",
+     "question": "You worked as freelance marketing support from 2021 to 2023. Which projects did you work on, and what were your tasks?",
+     "follow_up_if": "No concrete project is named", "follow_up": "Could you describe one project in a bit more detail?",
+     "max_seconds": 50, "language": "en", "show_request": null},
+    {"id": "Q2", "requirement_id": "R3", "source": "inconsistency", "source_ref": "I1",
+     "question": "Did the freelance work and the job at ElektroMax run in parallel in 2023, and how many hours per week was the freelance work?",
+     "follow_up_if": null, "follow_up": null, "max_seconds": 30, "language": "en", "show_request": null},
+    {"id": "Q3", "requirement_id": "R4", "source": "vague_claim", "source_ref": "V3",
+     "question": "You mention working with data and reports. Which tool did you use, for example Excel or Google Sheets, and what did a typical report contain?",
+     "follow_up_if": "No functions mentioned", "follow_up": "Did you use pivot tables or formulas like XLOOKUP?",
+     "max_seconds": 40, "language": "en", "show_request": null},
+    {"id": "Q4", "requirement_id": "R6", "source": "vague_claim", "source_ref": "V1",
+     "question": "Your CV lists knowledge of Python. What did you use Python for?",
+     "follow_up_if": "The answer stays general", "follow_up": "What did the script or program do?",
+     "max_seconds": 40, "language": "en",
+     "show_request": {"prompt": "If you like, you can share your screen and show me some of that code. This is completely optional.", "what_to_show": "screen"}},
+    {"id": "Q5", "requirement_id": "R1", "source": "vague_claim", "source_ref": "V4",
+     "question": "In Ihrem Lebenslauf stehen gute Deutschkenntnisse. In welchen Situationen verwenden Sie Deutsch bei der Arbeit?",
+     "follow_up_if": null, "follow_up": null, "max_seconds": 30, "language": "de", "show_request": null},
+    {"id": "Q6", "requirement_id": "R5", "source": "vague_claim", "source_ref": "V2",
+     "question": "Welche Social-Media-Kanäle haben Sie betreut, und was genau war Ihre Aufgabe dabei?",
+     "follow_up_if": null, "follow_up": null, "max_seconds": 30, "language": "de", "show_request": null}
+  ],
+  "language_check": {"language": "de", "requirement_id": "R1", "switch_before_question_id": "Q5",
+                     "transition_line": "Lassen Sie uns für zwei Fragen kurz auf Deutsch weitermachen."},
+  "logistics_questions": [
+    {"id": "L1", "topic": "start_date", "question": "The role starts in January 2027. When could you start?"},
+    {"id": "L2", "topic": "work_format", "question": "The role is full-time with 3 office days at Praterstern. Does that work for you?"}
+  ]
+}

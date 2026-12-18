@@ -1,0 +1,28 @@
+{
+  "candidate": {"full_name": "Lena Hofbauer", "email": "lena.hofbauer@example.com", "phone": "+43 660 1234567", "location": "Vienna"},
+  "experience": [
+    {"id": "E1", "company": "Radlbote Logistik GmbH", "role": "Operations Coordinator", "start": "2024-07", "end": "present",
+     "description": "Coordinates 40 bike couriers and 15 B2B customers; weekly delivery report in Google Sheets; SQL queries in Metabase on late deliveries; new returns process cut support tickets by 20%.",
+     "skills_mentioned": ["Google Sheets", "SQL", "Metabase"]},
+    {"id": "E2", "company": "Kaffeerösterei Augarten", "role": "Marketing Assistant", "start": "2022-09", "end": "2024-06",
+     "description": "Instagram and Facebook campaigns with EUR 2,000 monthly ad budget; Instagram grew from 4,000 to 11,000 followers in 18 months; HubSpot CRM and monthly newsletter; monthly marketing report in Excel.",
+     "skills_mentioned": ["Meta Ads Manager", "HubSpot CRM", "Excel"]},
+    {"id": "E3", "company": "Wiener Stadtmarkt Verein", "role": "Marketing Intern", "start": "2022-02", "end": "2022-08",
+     "description": "Social media and event communication for three market events.", "skills_mentioned": ["Social media"]}
+  ],
+  "education": [
+    {"id": "ED1", "institution": "WU Vienna", "degree": "BSc Business, Economics and Social Sciences", "field": "Marketing", "start": "2018-10", "end": "2022-01"}
+  ],
+  "skills": [
+    {"name": "Google Sheets", "context": "Weekly delivery report with pivot tables, QUERY and charts at Radlbote", "experience_ids": ["E1"]},
+    {"name": "Excel", "context": "Monthly marketing report at Kaffeerösterei Augarten; pivot tables, XLOOKUP", "experience_ids": ["E2"]},
+    {"name": "SQL", "context": "Basic queries in Metabase on late deliveries per district", "experience_ids": ["E1"]},
+    {"name": "HubSpot CRM", "context": "Maintained customer database and monthly newsletter", "experience_ids": ["E2"]},
+    {"name": "Meta Ads Manager", "context": "Instagram and Facebook campaigns, EUR 2,000/month", "experience_ids": ["E2"]},
+    {"name": "Canva", "context": null, "experience_ids": []}
+  ],
+  "languages": [{"language": "de", "stated_level": "native"}, {"language": "en", "stated_level": "C1 (Cambridge Advanced, 2021)"}],
+  "certifications": ["Cambridge Advanced (C1), 2021"],
+  "vague_claims": [],
+  "inconsistencies": []
+}

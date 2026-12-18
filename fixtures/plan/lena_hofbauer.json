@@ -1,0 +1,28 @@
+{
+  "requirement_coverage": [
+    {"requirement_id": "R1", "cv_status": "confirmed", "cv_evidence": "Languages: German native", "note": "Part of the call is planned in German as stated in the job posting."},
+    {"requirement_id": "R2", "cv_status": "confirmed", "cv_evidence": "Languages: English C1 (Cambridge Advanced, 2021)", "note": "Certificate listed."},
+    {"requirement_id": "R3", "cv_status": "confirmed", "cv_evidence": "E1, E2, E3: about 4 years in marketing and operations", "note": "Experience listed with concrete tasks."},
+    {"requirement_id": "R4", "cv_status": "confirmed", "cv_evidence": "E1: weekly report in Google Sheets with pivot tables and QUERY", "note": "Functions are described."},
+    {"requirement_id": "R5", "cv_status": "confirmed", "cv_evidence": "E2: Instagram and Facebook campaigns, EUR 2,000/month", "note": "Budget and results are described."},
+    {"requirement_id": "R6", "cv_status": "unclear", "cv_evidence": "E1: SQL queries in Metabase (basic)", "note": "SQL listed as basic; type of queries not described."},
+    {"requirement_id": "R7", "cv_status": "confirmed", "cv_evidence": "E2: HubSpot CRM", "note": "CRM tasks are described."},
+    {"requirement_id": "R8", "cv_status": "confirmed", "cv_evidence": "ED1: BSc WU Vienna, Marketing", "note": "Degree in a related field."}
+  ],
+  "questions": [
+    {"id": "Q1", "requirement_id": "R6", "source": "requirement", "source_ref": null,
+     "question": "You wrote SQL queries in Metabase on late deliveries. What did one of those queries do?",
+     "follow_up_if": "The answer stays general", "follow_up": "Did you join several tables or use grouping?",
+     "max_seconds": 45, "language": "en",
+     "show_request": {"prompt": "If you like, you can share your screen and show me a query or dashboard without customer data. This is completely optional.", "what_to_show": "screen"}},
+    {"id": "Q2", "requirement_id": "R3", "source": "requirement", "source_ref": null,
+     "question": "Sie haben bei Radlbote einen neuen Retourenprozess eingeführt. Wie sind Sie dabei vorgegangen?",
+     "follow_up_if": null, "follow_up": null, "max_seconds": 45, "language": "de", "show_request": null}
+  ],
+  "language_check": {"language": "de", "requirement_id": "R1", "switch_before_question_id": "Q2",
+                     "transition_line": "Lassen Sie uns für eine Frage kurz auf Deutsch weitermachen."},
+  "logistics_questions": [
+    {"id": "L1", "topic": "start_date", "question": "The role starts in January 2027. When could you start?"},
+    {"id": "L2", "topic": "work_format", "question": "The role has 3 office days at Praterstern. Does that work for you?"}
+  ]
+}

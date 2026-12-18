@@ -1,0 +1,30 @@
+{
+  "candidate": {"full_name": "Sofia Marin", "email": "sofia.marin@example.com", "phone": "+43 699 5554433", "location": "Vienna"},
+  "experience": [
+    {"id": "E1", "company": "Grätzl Coworking GmbH", "role": "Operations Assistant", "start": "2024-11", "end": "present",
+     "description": "Part-time, 25 hours/week. Member onboarding and booking management; weekly occupancy report in Excel.", "skills_mentioned": ["Excel"]},
+    {"id": "E2", "company": "Donaustadt Events GmbH", "role": "Junior Social Media Manager", "start": "2020-10", "end": "2023-12",
+     "description": "Managed Instagram, TikTok and Facebook for concerts and festivals; content calendars; coordination with external agencies; paid campaigns for festival ticket sales.",
+     "skills_mentioned": ["Instagram", "TikTok", "Meta Ads"]}
+  ],
+  "education": [
+    {"id": "ED1", "institution": "University of Vienna", "degree": "BA", "field": "Communication Studies", "start": "2016-10", "end": "2020-09"}
+  ],
+  "skills": [
+    {"name": "Instagram / TikTok / Facebook", "context": "Channels for concerts and festivals at Donaustadt Events", "experience_ids": ["E2"]},
+    {"name": "Meta Ads", "context": "Paid campaigns for festival ticket sales", "experience_ids": ["E2"]},
+    {"name": "Excel", "context": "Weekly occupancy report at Grätzl Coworking", "experience_ids": ["E1"]},
+    {"name": "Python (pandas)", "context": "Online course 'Python for Data Analysis', 2024; no project mentioned", "experience_ids": []},
+    {"name": "Canva", "context": null, "experience_ids": []},
+    {"name": "Adobe Premiere", "context": null, "experience_ids": []}
+  ],
+  "languages": [{"language": "de", "stated_level": "C1"}, {"language": "en", "stated_level": "B2"}, {"language": "ro", "stated_level": "native"}],
+  "certifications": ["Python for Data Analysis (pandas), online course, 2024"],
+  "vague_claims": [
+    {"id": "V1", "text": "Python (pandas)", "why_unclear": "Only an online course is listed; no project or use at work"},
+    {"id": "V2", "text": "Weekly occupancy report in Excel", "why_unclear": "Functions used (pivot tables, formulas) are not described"}
+  ],
+  "inconsistencies": [
+    {"id": "I1", "description": "Profile states 4 years of social media experience; the listed social media role (10/2020 - 12/2023) spans about 3 years and 3 months.", "refs": ["E2"]}
+  ]
+}
