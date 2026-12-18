@@ -64,7 +64,24 @@ See `GROK_BUILD_PLAN.md` (coordination, no API key mode) and `TEAM_BRIEFING_DE.m
 
 ## Demo
 
-1. Plans page: job + 3 CVs, personalized questions per candidate.
-2. Dashboard: "Create call link" for Sofia Marin, open it in Chrome.
-3. Judge answers: gap 2024, "4 years" vs dates, Python project (described in words, audio only), switch to German, start date.
-4. Candidate page: differences to CV, gap explanation, quotes linked to the transcript, Langfuse trace.
+1. Start: `.venv/bin/python -m seed.seed --reset`, then `scripts/dev.sh`, open http://localhost:4317.
+2. Pipeline: 3 jobs, 39 fictional candidates in every stage. Open Sofia Marin: CV analysis (gap 2024, "4 years"
+   vs the dates, vague skills) and the planned questions.
+3. "Anruf-Link": the call and a prepared candidate email are created. Open the link in Chrome.
+4. A judge answers as Sofia (audio only): the gap, the 4 years, a Python analysis described in words, start date.
+5. Candidate page: fact-only profile with quotes linked to the transcript and differences to the CV. HR
+   acknowledges open points and decides (invite, pool or reject). No score anywhere.
+
+## For coding agents
+
+[AGENTS.md](AGENTS.md) explains setup, the hard rules, how to run and check everything and the Definition of Done.
+
+## Team
+
+Built at the Grok Build Hackathon Vienna (WU Wien), 18 December 2026.
+
+| Contributor | GitHub |
+|---|---|
+| Dominik Kravecas | [@domatil](https://github.com/domatil) |
+| bubbleboybtw | [@bubbleboybtw](https://github.com/bubbleboybtw) |
+| WallstreetLeo | [@WallstreetLeo](https://github.com/WallstreetLeo) |
