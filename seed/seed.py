@@ -35,6 +35,8 @@ def main(reset: bool = False, demo: bool = False) -> None:
 
             people = demo_desk.load(s, job)
             print(f"demo desk: 2 more jobs, {len(people)} fictional candidates")
+            done = pipeline.analyze_pending(s)
+            print(f"intake agent: analysed {len(done['analysed'])}, document requests {len(done['documentsRequested'])}")
 
 
 if __name__ == "__main__":

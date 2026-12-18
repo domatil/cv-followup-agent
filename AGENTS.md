@@ -195,6 +195,18 @@ the finer Terminal stages (INCOMPLETE, ON_HOLD, CALL_READY, INVITED, INTERVIEW_*
 
 ## 10. Adding a new CV or job (no LLM API)
 
+New applications are analysed automatically by the **intake agent** (`pipeline.analyze_pending`): on upload, on
+API start, after `seed`, via the "Wartende analysieren" button or:
+
+```bash
+.venv/bin/python -m tools.analyze_pending
+```
+
+It uses Grok Build's precomputed analysis when a fixture exists, otherwise the rule-based CV reader
+(`agents/rule_cv.py`) and planner (`agents/rule_planner.py`). Candidates without a CV get a prepared email asking
+for it. Only scanned PDFs without a text layer still need Grok Build:
+
+
 ```bash
 .venv/bin/python -m tools.agent_task cv seed/cvs/<name>.pdf   # prints a task; you (the agent) write the JSON
 .venv/bin/python -m tools.agent_task plan <candidate_slug>

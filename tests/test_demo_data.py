@@ -76,12 +76,13 @@ def test_demo_desk_is_large_and_covers_every_stage(tmp_path):
     out = _run(tmp_path)
     assert out["jobs"] == 3
     assert out["candidates"] >= 35
-    expected = {"NEW", "INCOMPLETE", "ON_HOLD", "PLANNED", "CALL_READY", "PROFILE_READY", "INVITED", "REJECTED",
+    expected = {"INCOMPLETE", "ON_HOLD", "PLANNED", "CALL_READY", "PROFILE_READY", "INVITED", "REJECTED",
                 "POOLED", "INTERVIEW_SCHEDULED", "INTERVIEW_DONE", "OFFER_DRAFT", "OFFER_SENT", "OFFER_ACCEPTED",
                 "OFFER_DECLINED", "HIRED", "WITHDRAWN"}
     assert expected <= set(out["stages"])
     assert out["plan_over"] == []
     assert out["empty"] == [], out["empty"]
+    assert "NEW" not in out["stages"], "the intake agent must analyse every application with a CV"
     assert out["quote_missing"] == []
     assert out["evaluative"] == []
     assert out["protected"] == []

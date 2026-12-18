@@ -165,6 +165,12 @@ def candidate_detail(candidate_id: str, s: Session = Depends(get_session)):
     return candidate_out(s, cand)
 
 
+@router.post("/analyze-pending")
+def analyze_pending_route(s: Session = Depends(get_session)):
+    """Run the intake agent now: analyse every waiting application, prepare document requests."""
+    return pipeline.analyze_pending(s)
+
+
 @router.post("/candidates/{candidate_id}/reload")
 def reload_candidate(candidate_id: str, s: Session = Depends(get_session)):
     cand = find_candidate(s, candidate_id)

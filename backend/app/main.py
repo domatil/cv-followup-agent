@@ -38,6 +38,14 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.on_event("startup")
 def _startup() -> None:
     init_db()
+    # Intake agent: analyse applications that were left waiting (e.g. uploaded while the server was down).
+    try:
+        from .services.pipeline import analyze_pending
+
+        with Session(db_engine) as s:
+            analyze_pending(s)
+    except Exception:  # never block the API start
+        logging.getLogger(__name__).exception("intake agent failed at startup")
 
 
 @app.get("/health")

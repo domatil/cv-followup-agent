@@ -17,9 +17,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCandidates } from "@/hooks/use-candidates";
-import { createCallSession } from "@/lib/backend";
+import { analyzePending, createCallSession, fetchCandidates } from "@/lib/backend";
 import { formatAtDate, statusLabel, timeInStageDays } from "@/lib/labels";
-import { upsertCandidate } from "@/lib/store";
+import { setCandidates, upsertCandidate } from "@/lib/store";
 import type { CallSession, Candidate, CandidateStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -197,6 +197,7 @@ export function PipelineView() {
   }, [candidates, filter, jobFilter, query, sinceDays, startUntil, germanOnly, differsOnly, sort]);
 
   const readyCount = candidates.filter((c) => c.status === "PROFILE_READY").length;
+  const waiting = candidates.filter((c) => c.status === "NEW").length;
 
   function setFilter(next: FilterId) {
     const params = new URLSearchParams(searchParams.toString());
@@ -239,12 +240,38 @@ export function PipelineView() {
               {jobFilter ? ` · Job gefiltert` : ""} · keine Scores
             </p>
           </div>
-          <Link
-            href="/intake"
-            className={cn(buttonVariants(), "inline-flex min-h-11 items-center")}
-          >
-            Bewerbung erfassen
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {waiting > 0 ? (
+              <Button
+                variant="secondary"
+                disabled={busyId === "agent"}
+                onClick={async () => {
+                  setBusyId("agent");
+                  setError(null);
+                  try {
+                    const done = await analyzePending();
+                    setCandidates(await fetchCandidates());
+                    setMessage(
+                      `Analyse-Agent: ${done.analysed.length} analysiert, ${done.documentsRequested.length} Unterlagen-Anfragen vorbereitet` +
+                        (done.failed.length ? `, ${done.failed.length} brauchen Grok Build (PDF ohne Text)` : ""),
+                    );
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Analyse fehlgeschlagen");
+                  } finally {
+                    setBusyId(null);
+                  }
+                }}
+              >
+                {busyId === "agent" ? "…" : `Wartende analysieren (${waiting})`}
+              </Button>
+            ) : null}
+            <Link
+              href="/intake"
+              className={cn(buttonVariants(), "inline-flex min-h-11 items-center")}
+            >
+              Bewerbung erfassen
+            </Link>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-1.5">

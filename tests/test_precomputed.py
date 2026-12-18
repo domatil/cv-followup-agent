@@ -69,47 +69,55 @@ def test_known_pdf_is_planned():
         assert "hint" not in body
 
 
-def test_unknown_pdf_stays_new_until_reload(tmp_path, monkeypatch):
-    pdf = _pdf("Alex Berger works in Vienna as a baker.")
+def _cv_pdf(lines: list[str]) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    y = 60
+    for line in lines:
+        page.insert_text((60, y), line)
+        y += 16
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def test_unknown_cv_is_analysed_by_rules_right_away():
+    """No Grok Build fixture: the rule-based intake agent analyses the CV and plans questions at once."""
+    pdf = _cv_pdf([
+        "Alex Berger", "Vienna | alex.berger@example.com | +43 1 555 0101",
+        "Date of birth: 01.01.1990 | Nationality: Austrian",
+        "Experience", "Marketing Assistant, Prater Events (2021-03 to 2022-06)",
+        "Newsletters and event reports in Excel.", "Office Manager, Stadtwerk Kanzlei (2023-03 to present)",
+        "Invoices and team calendar.", "Skills", "Excel: Event reports", "Python", "Languages", "de: native", "en: B2",
+    ])
     with TestClient(app) as client:
         seed(reset=True)
         res = client.post("/jobs/1/candidates", files={"file": ("alex_berger.pdf", pdf, "application/pdf")})
         assert res.status_code == 200, res.text
         body = res.json()
+        assert body["status"] == "PLANNED"
+        assert body["name"] == "Alex Berger"
+        assert not body.get("hint")
+        detail = client.get(f"/candidates/{body['id']}").json()
+        plan = detail["plan"]
+        assert plan["prepared_by"] == "rules"
+        sources = {q["source"] for q in plan["questions"]}
+        assert "gap" in sources  # 2022-07 to 2023-02
+        assert "vague_claim" in sources  # Python without context
+        text = json.dumps({"cv": detail.get("cv") or detail["candidate"].get("cv_json"), "plan": plan}).lower()
+        assert "nationality" not in text and "date of birth" not in text and "1990" not in text
+        view = client.get(f"/terminal/candidates/{body['id']}").json()
+        assert view["analysisSource"] == "rules" and view["callBlocker"] is None
+
+
+def test_scanned_pdf_without_text_stays_new_with_hint():
+    with TestClient(app) as client:
+        seed(reset=True)
+        doc = pymupdf.open()
+        doc.new_page()
+        blank = doc.tobytes()
+        doc.close()
+        res = client.post("/jobs/1/candidates", files={"file": ("scan.pdf", blank, "application/pdf")})
+        body = res.json()
         assert body["status"] == "NEW"
-        assert body["name"] == ""
-        assert body["hint"].startswith("Needs preprocessing: python -m tools.agent_task cv ")
-        assert "alex_berger.pdf" in body["hint"]
-        cid = body["id"]
-
-        detail = client.get(f"/candidates/{cid}").json()
-        assert detail["candidate"]["status"] == "NEW"
-        assert detail["plan"] is None
-        assert detail["hint"] == body["hint"]
-
-        missing = client.post(f"/candidates/{cid}/reload")
-        assert missing.status_code == 400
-        assert "Needs preprocessing" in missing.json()["detail"]
-
-        copied = tmp_path / "fixtures"
-        shutil.copytree(fixtures.FIXTURES, copied)
-        (copied / "cv").mkdir(exist_ok=True)
-        (copied / "plan").mkdir(exist_ok=True)
-        (copied / "cv" / "alex_berger.json").write_text(json.dumps({
-            "candidate": {"full_name": "Alex Berger", "email": None, "phone": None, "location": "Vienna"},
-            "experience": [], "education": [], "skills": [], "languages": [],
-            "certifications": [], "vague_claims": [], "inconsistencies": [],
-        }), encoding="utf-8")
-        (copied / "plan" / "alex_berger.json").write_text(json.dumps({
-            "requirement_coverage": [], "questions": [], "language_check": None, "logistics_questions": [],
-        }), encoding="utf-8")
-        monkeypatch.setattr(fixtures, "FIXTURES", copied)
-
-        reloaded = client.post(f"/candidates/{cid}/reload")
-        assert reloaded.status_code == 200, reloaded.text
-        assert reloaded.json()["status"] == "PLANNED"
-        assert reloaded.json()["name"] == "Alex Berger"
-        after = client.get(f"/candidates/{cid}").json()
-        assert after["candidate"]["status"] == "PLANNED"
-        assert after["plan"]["questions"] == []
-        assert after["hint"] is None
+        assert "PDF without text" in body["hint"]

@@ -256,6 +256,8 @@ export type Candidate = {
   callBlocker?: string | null;
   /** When HR acknowledged the open points (survives reloads). */
   openPointsAckAt?: string | null;
+  /** Who prepared the CV analysis and plan: precomputed by Grok Build or automatic rules. */
+  analysisSource?: "grok_build" | "rules" | null;
   decision: Decision;
   decisionRecord?: DecisionRecord | null;
   decisionNote?: string;

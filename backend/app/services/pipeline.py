@@ -75,12 +75,16 @@ def _display_path(pdf_path: str | None) -> str:
 
 
 def preprocessing_hint(cand: Candidate) -> str | None:
-    """Command for Grok Build when this NEW candidate has no fixture yet."""
+    """Why this NEW candidate cannot be analysed automatically, or None."""
     if cand.status != Status.NEW.value:
         return None
+    if not (cand.cv_text or "").strip():
+        if cand.terminal_status == "INCOMPLETE" or not cand.cv_pdf_path:
+            return None
+        return f"Needs preprocessing (PDF without text): python -m tools.agent_task cv {_display_path(cand.cv_pdf_path)}"
     key = fixtures.key_for_text("cv", cand.cv_text or "")
     if not key:
-        return f"Needs preprocessing: python -m tools.agent_task cv {_display_path(cand.cv_pdf_path)}"
+        return None  # the rule-based analysis handles it
     slug = key
     data = fixtures.load("cv", key)
     if isinstance(data, dict):
@@ -132,7 +136,8 @@ def add_candidate(session: Session, job_id: int, pdf_bytes: bytes, filename: str
     session.add(cand)
     session.commit()
 
-    if fixtures.key_for_text("cv", cand.cv_text) is None:
+    if not (cand.cv_text or "").strip():
+        # Scan without a text layer: stays NEW, Grok Build has to read it.
         record_event(session, cand.id, "case.created", {"jobId": str(job_id)},
                      actor_type="system", actor_id="intake")
         session.add(cand)
@@ -170,6 +175,50 @@ def reload_candidate(session: Session, candidate_id: int) -> Candidate:
     except (RuntimeError, ValidationError) as e:
         raise ValueError(str(e)) from e
     return _save_plan(session, cand, cv, plan, url)
+
+
+DOCS_REQUEST_SUBJECT = "Ihre Bewerbung - Lebenslauf fehlt"
+
+
+def analyze_pending(session: Session) -> dict:
+    """The intake agent: analyse every waiting application, prepare a document request for incomplete ones.
+
+    NEW with a CV text -> CV analysis + planned questions (precomputed by Grok Build if available, else rules).
+    INCOMPLETE (no CV) -> one prepared email asking for the CV (stub, HR sends it). Nothing is decided.
+    """
+    from ..models import CommMessageRow
+
+    analysed, requested, failed = [], [], []
+    for cand in session.exec(select(Candidate).where(Candidate.status == Status.NEW.value)).all():
+        if cand.terminal_status == "INCOMPLETE" or not (cand.cv_text or "").strip():
+            if cand.terminal_status != "INCOMPLETE":
+                continue
+            has_request = session.exec(select(CommMessageRow).where(
+                CommMessageRow.candidate_id == cand.id, CommMessageRow.template_id == "docs_request")).first()
+            if has_request:
+                continue
+            job = session.get(Job, cand.job_id)
+            title = job.title if job else ""
+            body = (f"Guten Tag {cand.name},\n\nvielen Dank für Ihre Bewerbung als {title}. "
+                    "Leider ist Ihr Lebenslauf bei uns nicht angekommen. Könnten Sie ihn uns als PDF nachreichen? "
+                    "Danach melden wir uns mit ein paar kurzen Rückfragen.\n\n"
+                    f"Mit freundlichen Grüßen\nHR-Team {settings.company_name}")
+            session.add(CommMessageRow(candidate_id=cand.id, channel="email", template_id="docs_request",
+                                       subject=DOCS_REQUEST_SUBJECT, body=body, status="draft"))
+            record_event(session, cand.id, "communication.sent", {"templateId": "docs_request", "status": "draft"},
+                         actor_type="agent", actor_id="intake-agent")
+            session.commit()
+            requested.append(cand.name)
+            continue
+        try:
+            reload_candidate(session, cand.id)
+            record_event(session, cand.id, "preprocessing.reloaded", {"by": "intake-agent"},
+                         actor_type="agent", actor_id="intake-agent")
+            session.commit()
+            analysed.append(cand.name)
+        except ValueError as exc:
+            failed.append({"name": cand.name, "reason": str(exc)})
+    return {"analysed": analysed, "documentsRequested": requested, "failed": failed}
 
 
 def replan(session: Session, candidate_id: int) -> InterviewPlanRow:

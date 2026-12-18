@@ -5,14 +5,15 @@ function period(start?: string | null, end?: string | null) {
 }
 
 /** What the CV already says before any call. Facts only, no rating. */
-export function CvAnalysisSection({ analysis }: { analysis: CvAnalysis }) {
+export function CvAnalysisSection({ analysis, source }: { analysis: CvAnalysis; source?: string | null }) {
   const unclear = analysis.gaps.length + analysis.vagueClaims.length + analysis.inconsistencies.length;
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h2 className="text-lg font-semibold">Lebenslauf-Analyse</h2>
         <p className="text-xs text-[var(--terminal-muted)]">
-          vor dem Anruf · {unclear} offene Stelle{unclear === 1 ? "" : "n"} im CV · keine Bewertung
+          vor dem Anruf · {source === "rules" ? "automatisch per Regeln" : "vorbereitet von Grok Build"} ·{" "}
+          {unclear} offene Stelle{unclear === 1 ? "" : "n"} im CV · keine Bewertung
         </p>
       </div>
       <div className="grid gap-4 border border-[var(--terminal-line)] p-4 text-sm md:grid-cols-2">
@@ -83,12 +84,12 @@ export function NoProfileNotice({ candidate }: { candidate: Candidate }) {
   let text = `${questions} Rückfragen sind vorbereitet. Nach dem Anruf erscheinen hier die geklärten Fakten mit Zitaten.`;
   if (candidate.status === "INCOMPLETE") {
     title = "Lebenslauf fehlt";
-    text = "Die Bewerbung ist ohne Lebenslauf eingegangen. Nächster Schritt: Unterlagen anfordern, dann „Dokumente vollständig“. Erst danach werden Analyse und Rückfragen erstellt.";
+    text = "Die Bewerbung ist ohne Lebenslauf eingegangen. Der Analyse-Agent hat eine E-Mail zur Nachreichung vorbereitet (Reiter Kommunikation). Sobald der Lebenslauf da ist, werden Analyse und Rückfragen automatisch erstellt.";
   } else if (candidate.status === "NEW" || questions === 0) {
     title = "Lebenslauf eingegangen, Analyse ausstehend";
     text = candidate.preprocessingHint
-      ? `Grok Build bereitet Analyse und Rückfragen vor: ${candidate.preprocessingHint}`
-      : "Grok Build bereitet Analyse und Rückfragen vor. Danach „Neu laden“.";
+      ? `Der Lebenslauf hat keinen lesbaren Text (Scan). Grok Build muss ihn vorbereiten: ${candidate.preprocessingHint}`
+      : "Der Analyse-Agent erstellt Analyse und Rückfragen automatisch. Falls nicht: „Wartende analysieren“ in Bewerbungen.";
   } else if (candidate.status === "CALL_READY") {
     title = "Anruf-Link verschickt";
     text = `${questions} Rückfragen sind vorbereitet. Sobald die Person den Link öffnet und das Gespräch beendet, erscheint hier das Faktenprofil.`;

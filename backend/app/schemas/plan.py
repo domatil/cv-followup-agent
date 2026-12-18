@@ -56,3 +56,5 @@ class InterviewPlan(PlannerOutput):
     closing: str
     estimated_minutes: int = 5
     removed_by_guardrail: list[dict] = []
+    # Who prepared the analysis: "grok_build" (precomputed fixture) or "rules" (automatic, no LLM).
+    prepared_by: str = "grok_build"

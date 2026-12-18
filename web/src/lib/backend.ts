@@ -173,6 +173,17 @@ export async function getCall(callId: string): Promise<CallSession> {
   return (await res.json()) as CallSession;
 }
 
+/** Run the intake agent: analyse every waiting application, prepare document requests. */
+export async function analyzePending(): Promise<{
+  analysed: string[];
+  documentsRequested: string[];
+  failed: { name: string; reason: string }[];
+}> {
+  const res = await fetch(local("/analyze-pending"), { method: "POST" });
+  if (!res.ok) throw new Error(`Analyse failed (${res.status})`);
+  return await res.json();
+}
+
 export async function reloadCandidate(candidateId: string): Promise<Candidate> {
   const res = await fetch(local(`/candidates/${candidateId}/reload`), {
     method: "POST",

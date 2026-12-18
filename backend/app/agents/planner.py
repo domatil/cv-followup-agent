@@ -34,8 +34,16 @@ def plan_interview(job: JobParsed, cv: CVProfile, company: str) -> InterviewPlan
         f"Job requirements:\n{job.model_dump_json(indent=1)}\n\n"
         f"CV profile:\n{cv.model_dump_json(indent=1)}"
     )
-    out = llm.structured(name="planner", system=PROMPT, user=user, schema=PlannerOutput, mock=mock,
-                         temperature=0.3)
+    prepared_by = "grok_build"
+    if fixtures.load("plan", fixtures.slugify(cv.candidate.full_name)) is None:
+        # No precomputed plan: questions from gaps, contradictions, vague claims and must requirements.
+        from .rule_planner import plan_by_rules
+
+        out = plan_by_rules(job, cv)
+        prepared_by = "rules"
+    else:
+        out = llm.structured(name="planner", system=PROMPT, user=user, schema=PlannerOutput, mock=mock,
+                             temperature=0.3)
     plan = InterviewPlan(**out.model_dump(), opening=opening_line(company), consent_question=CONSENT,
-                         closing=CLOSING)
+                         closing=CLOSING, prepared_by=prepared_by)
     return guardrails.filter_plan(plan)

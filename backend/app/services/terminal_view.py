@@ -500,6 +500,7 @@ def candidate_out(session: Session, cand: Candidate) -> dict:
         "highlights": _highlights(profile_row.profile_json if profile_row else None, german, differs, cand.cv_json),
         "cvAnalysis": cv_analysis(cand.cv_json),
         "callBlocker": _call_blocker_text(cand, plan_row),
+        "analysisSource": (plan or {}).get("prepared_by", "grok_build") if plan else None,
         "openPointsAckAt": iso(cand.open_points_ack_at),
         "planQuestions": plan_questions(plan),
         "requirementCoverage": requirement_coverage(plan),

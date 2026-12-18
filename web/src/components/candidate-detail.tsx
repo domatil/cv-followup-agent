@@ -656,7 +656,7 @@ export function CandidateDetail({ id }: { id: string }) {
                   ? "Vor dem Anruf: Lebenslauf-Analyse, Abdeckung und Gesprächsplan anzeigen ▾"
                   : "Vor dem Anruf: Lebenslauf-Analyse, Abdeckung und Gesprächsplan"}
               </summary>
-            {candidate.cvAnalysis ? <CvAnalysisSection analysis={candidate.cvAnalysis} /> : null}
+            {candidate.cvAnalysis ? <CvAnalysisSection analysis={candidate.cvAnalysis} source={candidate.analysisSource} /> : null}
 
             {candidate.requirementCoverage && candidate.requirementCoverage.length > 0 ? (
               <section className="space-y-2">

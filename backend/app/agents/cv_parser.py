@@ -12,7 +12,14 @@ PROMPT = (Path(__file__).parent / "prompts" / "cv_parser.md").read_text(encoding
 def parse_cv(cv_text: str) -> CVProfile:
     key = fixtures.key_for_text("cv", cv_text)
     if not key:
-        raise RuntimeError("Needs preprocessing: python -m tools.agent_task cv <path>")
+        # No precomputed analysis from Grok Build: read the CV by rules right away.
+        if not (cv_text or "").strip():
+            raise RuntimeError("Needs preprocessing: the PDF has no text layer (scan). "
+                               "python -m tools.agent_task cv <path>")
+        from .rule_cv import parse_cv_text
+
+        extraction = parse_cv_text(cv_text)
+        return CVProfile(**extraction.model_dump(), gaps=find_gaps(extraction))
 
     def mock() -> CVExtraction:
         return CVExtraction.model_validate(fixtures.load("cv", key))
